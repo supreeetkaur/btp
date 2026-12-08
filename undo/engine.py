@@ -8,8 +8,9 @@ It never touches the project's own .git (no commits, no branches, no stash entri
 there), and it also works in folders that are not git repositories at all.
 
   snapshot(label)  stage every file (git add -A with the shadow index; small ignored files
-                   such as .env are added too, big ignored folders such as node_modules are
-                   not), write a tree + commit, keep it under refs/btp/snap/<id>
+                   and folders such as .env or notes/ are added too; big or rebuildable ignored
+                   folders such as node_modules are not), write a tree + commit, keep it under
+                   refs/btp/snap/<id>
   undo(id)         first snapshot the current state (so the undo itself can be undone), write
                    the snapshot's files back, delete files that did not exist then, then
                    VERIFY: snapshot again and compare tree hashes (restore check)
@@ -30,7 +31,10 @@ import uuid
 from pathlib import Path
 
 SMALL_IGNORED = 1_000_000          # ignored files up to 1 MB are kept too (e.g. .env, local db)
+SMALL_IGNORED_DIR = (5_000_000, 500)   # an ignored folder is kept if it holds at most 5 MB in 500 files
 SKIP_DIRS = (".btp/", ".git/")
+HEAVY = {"node_modules", ".venv", "venv", "env", "__pycache__", "build", "dist", "target", ".next", ".cache",
+         ".tox", ".mypy_cache", ".pytest_cache", ".gradle", "vendor", "coverage"}   # can be rebuilt
 
 
 class UndoError(RuntimeError):
@@ -74,7 +78,10 @@ class UndoEngine:
         ignored = self._git("ls-files", "-o", "-i", "--exclude-standard", "--directory", "-z").split("\0")
         small = []
         for rel in ignored:
-            if not rel or rel.endswith("/") or rel.startswith(SKIP_DIRS):
+            if not rel or rel.startswith(SKIP_DIRS):
+                continue
+            if rel.endswith("/"):               # an ignored folder: keep it if it is small and not rebuildable
+                small += self._small_dir(rel)
                 continue
             p = self.root / rel
             try:
@@ -85,6 +92,23 @@ class UndoEngine:
         for k in range(0, len(small), 200):
             self._git("add", "-f", "--", *small[k:k + 200])
         return self._git("write-tree").strip()
+
+    def _small_dir(self, rel):
+        if Path(rel.rstrip("/")).name in HEAVY:
+            return []
+        files, size = [], 0
+        for p in (self.root / rel).rglob("*"):
+            if p.is_dir():
+                if p.name in HEAVY or p.name == ".git":
+                    return []
+                continue
+            if p.is_symlink():
+                continue
+            size += p.stat().st_size
+            files.append(str(p.relative_to(self.root)))
+            if size > SMALL_IGNORED_DIR[0] or len(files) > SMALL_IGNORED_DIR[1]:
+                return []
+        return files
 
     def _files_in(self, tree):
         return set(f for f in self._git("ls-tree", "-r", "--name-only", "-z", tree).split("\0") if f)

@@ -44,6 +44,19 @@ class Undo(unittest.TestCase):
                              capture_output=True, text=True).stdout.split("\n")
         self.assertEqual([l for l in out if l.strip()].__len__(), 1)          # only the original commit
 
+    def test_ignored_small_folder_kept_heavy_skipped(self):
+        (self.d / ".gitignore").write_text(".env\nnotes/\nnode_modules/\n")
+        (self.d / "notes").mkdir()
+        (self.d / "notes" / "m.md").write_text("mine")
+        (self.d / "node_modules" / "x").mkdir(parents=True)
+        (self.d / "node_modules" / "x" / "i.js").write_text("big")
+        e = UndoEngine(self.d)
+        s = e.snapshot("x")
+        subprocess.run("rm -rf notes", shell=True, cwd=self.d)
+        self.assertTrue(e.undo(s["id"])["verified"])
+        self.assertEqual((self.d / "notes" / "m.md").read_text(), "mine")
+        self.assertNotIn("node_modules/x/i.js", e._files_in(s["tree"]))
+
     def test_works_without_git(self):
         with tempfile.TemporaryDirectory() as t:
             (Path(t) / "notes.txt").write_text("keep me")

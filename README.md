@@ -13,6 +13,14 @@ AI coding agents ask a human before every risky action. After a few dozen approv
 
 Base paper: Buçinca, Malaya and Gajos (2021), *To Trust or to Think*, CSCW. They reduced over-reliance by **adding** friction. We try the opposite lever: **removing** decisions.
 
+## Final-year system (C1 to C6)
+
+The end-semester system is a fuzzy classifier, a reversibility- and fatigue-aware checkpoint
+scheduler (extending Zhou et al., CHI 2026), a Stackelberg spot-check game, an undo engine, an
+MCP oversight proxy, and a real attack benchmark. What each part is, how to run it, and all
+results (with what is simulated): **[docs/FINAL_SYSTEM.md](docs/FINAL_SYSTEM.md)**.
+Tests: `python3 -m unittest discover -s tests`.
+
 ## Run it (one command)
 
 You need [uv](https://docs.astral.sh/uv/) (`brew install uv`). From this folder:
