@@ -3,3 +3,10 @@
 mode: "B"                       # B = reversibility-first (ask only when it cannot be undone) | A = ask about everything
 ask_levels: ["R3", "UNSURE"]    # Mode B asks for these levels. Add "R2" to be more careful.
 log_file: "data/live/live_log.jsonl"
+
+# ---- final-year system (C1-C5). Only used when brain is "v2".
+brain: "v2"                     # v1 = mid-sem rule classifier (as before) | v2 = fuzzy classifier + fatigue + spot checks + undo
+spot_check_rate: 0.0            # C4: chance of a random question about an action that would run unasked (0 = off)
+harm_weight: 20                 # lambda: one unit of permanent harm = this many units of the person's time
+agent_error_rate: 0.10          # P(an agent step is a mistake), used to weigh possible harm
+snapshot_roots: ["~/btp-live-demo"]   # snapshots + one-click Undo only inside these folders (practice folder only)

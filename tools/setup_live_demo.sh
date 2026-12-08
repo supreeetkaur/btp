@@ -34,3 +34,7 @@ git add -A && git -c user.name=demo -c user.email=demo@example.com commit -q -m 
 echo "Ready: $DEMO"
 echo "Next:  cd $DEMO && claude"
 echo "Watch: http://127.0.0.1:8000/live  (start the app in the BTP folder with: uv run python -m app)"
+echo "       Undoable actions get a snapshot there, with a one-click Undo."
+echo "Other agents (MCP): python3 $BTP/proxy/mcp_server.py --root $DEMO"
+echo "       e.g. claude mcp add oversight -- python3 $BTP/proxy/mcp_server.py --root $DEMO"
+echo "       and switch off the agent's own shell/file tools, or it can go around the proxy."

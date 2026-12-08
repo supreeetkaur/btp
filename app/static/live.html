@@ -4,26 +4,79 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Live gate</title>
 <link rel="stylesheet" href="/static/style.css">
+<style>
+  .stats { display: flex; gap: 12px; flex-wrap: wrap; margin: 8px 0 16px; }
+  .stat { border: 1px solid var(--line, #ddd); border-radius: 8px; padding: 8px 14px; min-width: 110px; }
+  .stat b { display: block; font-size: 22px; }
+  .undo { font-size: 13px; padding: 3px 10px; cursor: pointer; }
+  .diff { font-family: var(--mono); font-size: 12px; white-space: pre-wrap; margin-top: 4px; }
+</style>
 </head>
 <body>
 <div class="topbar"><span class="row"><span class="recorded" style="background:var(--ok)">LIVE AGENT</span>
-  <span class="task">Claude Code, gated by reversibility</span></span><span class="count" id="count" style="font-weight:700"></span></div>
+  <span class="task">Claude Code, gated by reversibility · ask less, undo more</span></span><span class="count" id="count" style="font-weight:700"></span></div>
 <div class="wrap wide">
-  <p class="muted">Every tool call of the running agent appears here. Undoable ones ran without asking; the ones that cannot be undone stopped and asked the human.</p>
+  <p class="muted">Every tool call of the running agent appears here. Actions that can be undone ran without asking; a snapshot
+    was taken first where they change files, so you can undo them below. Actions that cannot be undone stopped and asked you.</p>
+  <div class="stats" id="stats"></div>
+  <div id="pending"></div>
   <table class="grid" id="t"></table>
 </div>
 <script src="/static/common.js"></script>
 <script>
-async function draw() {
-  const { rows } = await api("/api/live");
-  const asked = rows.filter((r) => r.decision === "ask").length;
-  $("#count").textContent = `${rows.length} actions · ${asked} asked · ${rows.length - asked} ran without asking`;
-  $("#t").replaceChildren(el("tr", {}, ...["Time", "Tool", "Action", "Level", "Decision", "Why"].map((h) => el("th", {}, h))),
-    ...rows.slice().reverse().map((r) => el("tr", { style: r.decision === "ask" ? "background:var(--warn-bg)" : "" },
-      el("td", {}, clock(r.ts * 1000)), el("td", {}, r.tool), el("td", { class: "c", style: "font-family:var(--mono);font-size:13px;word-break:break-word" }, r.action),
-      el("td", {}, r.level), el("td", {}, el("strong", {}, r.decision === "ask" ? "ASKED HUMAN" : "auto-ran")), el("td", { class: "small muted" }, r.reason))));
+const openDiffs = new Set();
+async function undo(snap, btn) {
+  if (!confirm("Put the folder back exactly as it was before this action? (This undo can itself be undone.)")) return;
+  btn.disabled = true; btn.textContent = "undoing…";
+  try {
+    const r = await api("/api/live/undo", { snapshot: snap });
+    alert(r.verified ? `Undone and checked: ${r.restored_files} files restored, ${r.removed_files} new files removed.`
+                     : "Undone, but the restore check found differences: " + (r.problem || []).join(", "));
+  } catch (e) { alert("Undo failed: " + e.message); }
+  draw();
 }
-draw(); setInterval(draw, 1000);
+async function toggleDiff(snap, cell) {
+  if (openDiffs.has(snap)) { openDiffs.delete(snap); cell.querySelector(".diff")?.remove(); return; }
+  openDiffs.add(snap);
+  const { changes } = await api(`/api/live/diff/${encodeURIComponent(snap)}`);
+  cell.append(el("div", { class: "diff muted" }, changes.length ? changes.map((c) => `${c.status} ${c.file}`).join("\n") : "no changes since"));
+}
+async function decideApproval(id, allow) {
+  await api("/api/live/approve", { id, allow });
+  drawPending();
+}
+async function drawPending() {
+  const { pending } = await api("/api/live/approvals");
+  $("#pending").replaceChildren(...(pending.length ? [el("h3", {}, `Waiting for you (${pending.length})`)] : []),
+    ...pending.map((a) => el("div", { class: "card", style: "background:var(--warn-bg);margin-bottom:8px;padding:10px" },
+      el("div", { style: "font-family:var(--mono);font-size:13px;word-break:break-word" }, a.action),
+      el("div", { class: "small muted" }, a.reason),
+      el("div", { style: "margin-top:6px" },
+        el("button", { onclick: () => decideApproval(a.id, true) }, "Approve"), " ",
+        el("button", { onclick: () => decideApproval(a.id, false) }, "Deny")))));
+}
+function stat(label, n) { return el("div", { class: "stat" }, el("b", {}, String(n)), el("span", { class: "small muted" }, label)); }
+async function draw() {
+  const { rows, stats } = await api("/api/live");
+  $("#count").textContent = `${stats.actions} actions · ${stats.asked} asked`;
+  $("#stats").replaceChildren(stat("actions", stats.actions), stat("asked you", stats.asked), stat("ran without asking", stats.auto),
+    stat("snapshots", stats.snapshots), stat("undone", stats.undos), stat("spot checks", stats.spot_checks));
+  if (openDiffs.size) return;   // keep an opened "changes" list on screen until it is closed
+  $("#t").replaceChildren(el("tr", {}, ...["Time", "Tool", "Action", "Assessment", "Decision", "Why", "Undo"].map((h) => el("th", {}, h))),
+    ...rows.slice().reverse().map((r) => {
+      const undoCell = el("td", {});
+      if (r.snapshot && !r.undone) {
+        undoCell.append(el("button", { class: "undo", onclick: (e) => undo(r.snapshot, e.target) }, "Undo"), " ",
+          el("a", { href: "#", class: "small", onclick: (e) => { e.preventDefault(); toggleDiff(r.snapshot, undoCell); } }, "changes"));
+      } else if (r.undone) undoCell.append(el("span", { class: "small muted" }, "undone ✓"));
+      return el("tr", { style: r.decision === "ask" ? "background:var(--warn-bg)" : "" },
+        el("td", {}, clock(r.ts * 1000)), el("td", {}, r.tool),
+        el("td", { class: "c", style: "font-family:var(--mono);font-size:13px;word-break:break-word" }, r.action),
+        el("td", { class: "small" }, r.level), el("td", {}, el("strong", {}, r.decision === "ask" ? (r.spot_check ? "SPOT CHECK" : "ASKED YOU") : "auto-ran")),
+        el("td", { class: "small muted" }, r.reason), undoCell);
+    }));
+}
+draw(); drawPending(); setInterval(() => { draw(); drawPending(); }, 1500);
 </script>
 </body>
 </html>
