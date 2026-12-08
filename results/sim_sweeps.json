@@ -1,0 +1,1135 @@
+{
+  "SIMULATED": true,
+  "sweeps": {
+    "lam": {
+      "0": {
+        "B1 end": {
+          "cost": 109.4527,
+          "cost_ci95": 2.1781,
+          "time": 109.4527,
+          "harm": 5.9489,
+          "checks": 13.1967,
+          "severe": 0.9473
+        },
+        "B2 every": {
+          "cost": 113.8967,
+          "cost_ci95": 1.2017,
+          "time": 113.8967,
+          "harm": 1.3891,
+          "checks": 85.6433,
+          "severe": 0.7007
+        },
+        "B3 zhou": {
+          "cost": 67.6467,
+          "cost_ci95": 1.0763,
+          "time": 67.6467,
+          "harm": 1.835,
+          "checks": 30.9813,
+          "severe": 0.778
+        },
+        "B4 v1-gate": {
+          "cost": 96.0743,
+          "cost_ci95": 1.2174,
+          "time": 96.0743,
+          "harm": 0.9482,
+          "checks": 47.3967,
+          "severe": 0.498
+        },
+        "B5 random": {
+          "cost": 79.204,
+          "cost_ci95": 1.2781,
+          "time": 79.204,
+          "harm": 2.6784,
+          "checks": 29.6793,
+          "severe": 0.858
+        },
+        "C2 rev-dp": {
+          "cost": 66.4363,
+          "cost_ci95": 1.02,
+          "time": 66.4363,
+          "harm": 1.5736,
+          "checks": 28.0473,
+          "severe": 0.726
+        },
+        "C3 ours": {
+          "cost": 66.108,
+          "cost_ci95": 1.0452,
+          "time": 66.108,
+          "harm": 1.7269,
+          "checks": 23.342,
+          "severe": 0.7333
+        },
+        "paired_vs_C2": {
+          "mean": -0.3283,
+          "ci95": 0.5089
+        },
+        "paired_vs_zhou": {
+          "mean": -1.5387,
+          "ci95": 0.5563
+        }
+      },
+      "5": {
+        "B1 end": {
+          "cost": 139.1972,
+          "cost_ci95": 3.0502,
+          "time": 109.4527,
+          "harm": 5.9489,
+          "checks": 13.1967,
+          "severe": 0.9473
+        },
+        "B2 every": {
+          "cost": 120.842,
+          "cost_ci95": 1.3994,
+          "time": 113.8967,
+          "harm": 1.3891,
+          "checks": 85.6433,
+          "severe": 0.7007
+        },
+        "B3 zhou": {
+          "cost": 76.8219,
+          "cost_ci95": 1.3352,
+          "time": 67.6467,
+          "harm": 1.835,
+          "checks": 30.9813,
+          "severe": 0.778
+        },
+        "B4 v1-gate": {
+          "cost": 100.8156,
+          "cost_ci95": 1.3874,
+          "time": 96.0743,
+          "harm": 0.9482,
+          "checks": 47.3967,
+          "severe": 0.498
+        },
+        "B5 random": {
+          "cost": 92.0292,
+          "cost_ci95": 1.64,
+          "time": 78.9427,
+          "harm": 2.6173,
+          "checks": 30.2593,
+          "severe": 0.8613
+        },
+        "C2 rev-dp": {
+          "cost": 72.7077,
+          "cost_ci95": 1.1627,
+          "time": 68.7267,
+          "harm": 0.7962,
+          "checks": 29.9827,
+          "severe": 0.4013
+        },
+        "C3 ours": {
+          "cost": 72.3745,
+          "cost_ci95": 1.2278,
+          "time": 67.687,
+          "harm": 0.9375,
+          "checks": 24.194,
+          "severe": 0.4567
+        },
+        "paired_vs_C2": {
+          "mean": -0.3332,
+          "ci95": 0.6127
+        },
+        "paired_vs_zhou": {
+          "mean": -4.4474,
+          "ci95": 0.6827
+        }
+      },
+      "20": {
+        "B1 end": {
+          "cost": 228.4308,
+          "cost_ci95": 6.1212,
+          "time": 109.4527,
+          "harm": 5.9489,
+          "checks": 13.1967,
+          "severe": 0.9473
+        },
+        "B2 every": {
+          "cost": 141.678,
+          "cost_ci95": 2.1544,
+          "time": 113.8967,
+          "harm": 1.3891,
+          "checks": 85.6433,
+          "severe": 0.7007
+        },
+        "B3 zhou": {
+          "cost": 104.3476,
+          "cost_ci95": 2.3058,
+          "time": 67.6467,
+          "harm": 1.835,
+          "checks": 30.9813,
+          "severe": 0.778
+        },
+        "B4 v1-gate": {
+          "cost": 115.0392,
+          "cost_ci95": 2.0097,
+          "time": 96.0743,
+          "harm": 0.9482,
+          "checks": 47.3967,
+          "severe": 0.498
+        },
+        "B5 random": {
+          "cost": 130.9873,
+          "cost_ci95": 2.9528,
+          "time": 79.0873,
+          "harm": 2.595,
+          "checks": 30.886,
+          "severe": 0.8573
+        },
+        "C2 rev-dp": {
+          "cost": 87.4155,
+          "cost_ci95": 1.7465,
+          "time": 73.7803,
+          "harm": 0.6818,
+          "checks": 33.6487,
+          "severe": 0.358
+        },
+        "C3 ours": {
+          "cost": 85.0414,
+          "cost_ci95": 1.8007,
+          "time": 70.2977,
+          "harm": 0.7372,
+          "checks": 25.4833,
+          "severe": 0.314
+        },
+        "paired_vs_C2": {
+          "mean": -2.3741,
+          "ci95": 1.0715
+        },
+        "paired_vs_zhou": {
+          "mean": -19.3062,
+          "ci95": 1.4329
+        }
+      },
+      "50": {
+        "B1 end": {
+          "cost": 406.898,
+          "cost_ci95": 12.6091,
+          "time": 109.4527,
+          "harm": 5.9489,
+          "checks": 13.1967,
+          "severe": 0.9473
+        },
+        "B2 every": {
+          "cost": 183.35,
+          "cost_ci95": 3.8909,
+          "time": 113.8967,
+          "harm": 1.3891,
+          "checks": 85.6433,
+          "severe": 0.7007
+        },
+        "B3 zhou": {
+          "cost": 159.399,
+          "cost_ci95": 4.4564,
+          "time": 67.6467,
+          "harm": 1.835,
+          "checks": 30.9813,
+          "severe": 0.778
+        },
+        "B4 v1-gate": {
+          "cost": 143.4865,
+          "cost_ci95": 3.4361,
+          "time": 96.0743,
+          "harm": 0.9482,
+          "checks": 47.3967,
+          "severe": 0.498
+        },
+        "B5 random": {
+          "cost": 206.3178,
+          "cost_ci95": 5.7666,
+          "time": 79.1367,
+          "harm": 2.5436,
+          "checks": 31.438,
+          "severe": 0.848
+        },
+        "C2 rev-dp": {
+          "cost": 115.9836,
+          "cost_ci95": 3.1996,
+          "time": 80.4603,
+          "harm": 0.7105,
+          "checks": 38.3753,
+          "severe": 0.3793
+        },
+        "C3 ours": {
+          "cost": 105.3746,
+          "cost_ci95": 2.8333,
+          "time": 72.5217,
+          "harm": 0.6571,
+          "checks": 26.3987,
+          "severe": 0.278
+        },
+        "paired_vs_C2": {
+          "mean": -10.609,
+          "ci95": 2.2373
+        },
+        "paired_vs_zhou": {
+          "mean": -54.0244,
+          "ci95": 3.1999
+        }
+      },
+      "100": {
+        "B1 end": {
+          "cost": 704.3433,
+          "cost_ci95": 23.5518,
+          "time": 109.4527,
+          "harm": 5.9489,
+          "checks": 13.1967,
+          "severe": 0.9473
+        },
+        "B2 every": {
+          "cost": 252.8033,
+          "cost_ci95": 6.9165,
+          "time": 113.8967,
+          "harm": 1.3891,
+          "checks": 85.6433,
+          "severe": 0.7007
+        },
+        "B3 zhou": {
+          "cost": 251.1513,
+          "cost_ci95": 8.1391,
+          "time": 67.6467,
+          "harm": 1.835,
+          "checks": 30.9813,
+          "severe": 0.778
+        },
+        "B4 v1-gate": {
+          "cost": 190.8987,
+          "cost_ci95": 5.9362,
+          "time": 96.0743,
+          "harm": 0.9482,
+          "checks": 47.3967,
+          "severe": 0.498
+        },
+        "B5 random": {
+          "cost": 336.4633,
+          "cost_ci95": 10.6584,
+          "time": 78.9947,
+          "harm": 2.5747,
+          "checks": 31.0673,
+          "severe": 0.852
+        },
+        "C2 rev-dp": {
+          "cost": 157.1863,
+          "cost_ci95": 5.4267,
+          "time": 85.6197,
+          "harm": 0.7157,
+          "checks": 42.0727,
+          "severe": 0.4013
+        },
+        "C3 ours": {
+          "cost": 138.9218,
+          "cost_ci95": 4.7741,
+          "time": 74.7243,
+          "harm": 0.642,
+          "checks": 27.0093,
+          "severe": 0.266
+        },
+        "paired_vs_C2": {
+          "mean": -18.2645,
+          "ci95": 4.2146
+        },
+        "paired_vs_zhou": {
+          "mean": -112.2295,
+          "ci95": 6.2932
+        }
+      }
+    },
+    "sigma": {
+      "0.0": {
+        "B1 end": {
+          "cost": 228.8118,
+          "cost_ci95": 6.1593,
+          "time": 109.7407,
+          "harm": 5.9536,
+          "checks": 13.2207,
+          "severe": 0.9473
+        },
+        "B2 every": {
+          "cost": 113.2879,
+          "cost_ci95": 1.1545,
+          "time": 97.562,
+          "harm": 0.7863,
+          "checks": 79.6647,
+          "severe": 0.5447
+        },
+        "B3 zhou": {
+          "cost": 96.9219,
+          "cost_ci95": 1.8681,
+          "time": 64.9893,
+          "harm": 1.5966,
+          "checks": 30.4547,
+          "severe": 0.7513
+        },
+        "B4 v1-gate": {
+          "cost": 96.6261,
+          "cost_ci95": 1.1121,
+          "time": 88.6463,
+          "harm": 0.399,
+          "checks": 45.6633,
+          "severe": 0.2053
+        },
+        "B5 random": {
+          "cost": 115.0067,
+          "cost_ci95": 2.3593,
+          "time": 76.6787,
+          "harm": 1.9164,
+          "checks": 36.9967,
+          "severe": 0.7833
+        },
+        "C2 rev-dp": {
+          "cost": 75.1002,
+          "cost_ci95": 0.9832,
+          "time": 69.375,
+          "harm": 0.2863,
+          "checks": 32.9607,
+          "severe": 0.12
+        },
+        "C3 ours": {
+          "cost": 74.9865,
+          "cost_ci95": 0.9946,
+          "time": 69.0677,
+          "harm": 0.2959,
+          "checks": 32.318,
+          "severe": 0.122
+        },
+        "paired_vs_C2": {
+          "mean": -0.1137,
+          "ci95": 0.1183
+        },
+        "paired_vs_zhou": {
+          "mean": -21.9354,
+          "ci95": 1.3009
+        }
+      },
+      "0.01": {
+        "B1 end": {
+          "cost": 228.6691,
+          "cost_ci95": 6.15,
+          "time": 109.65,
+          "harm": 5.951,
+          "checks": 13.2133,
+          "severe": 0.9473
+        },
+        "B2 every": {
+          "cost": 128.818,
+          "cost_ci95": 1.7726,
+          "time": 106.634,
+          "harm": 1.1092,
+          "checks": 82.9873,
+          "severe": 0.638
+        },
+        "B3 zhou": {
+          "cost": 99.6769,
+          "cost_ci95": 2.0318,
+          "time": 66.0873,
+          "harm": 1.6795,
+          "checks": 30.664,
+          "severe": 0.7573
+        },
+        "B4 v1-gate": {
+          "cost": 103.4957,
+          "cost_ci95": 1.4983,
+          "time": 91.7693,
+          "harm": 0.5863,
+          "checks": 46.358,
+          "severe": 0.3187
+        },
+        "B5 random": {
+          "cost": 124.8986,
+          "cost_ci95": 2.8171,
+          "time": 78.8593,
+          "harm": 2.302,
+          "checks": 33.434,
+          "severe": 0.8133
+        },
+        "C2 rev-dp": {
+          "cost": 78.9639,
+          "cost_ci95": 1.2388,
+          "time": 70.9997,
+          "harm": 0.3982,
+          "checks": 33.212,
+          "severe": 0.2007
+        },
+        "C3 ours": {
+          "cost": 78.5039,
+          "cost_ci95": 1.3359,
+          "time": 69.2313,
+          "harm": 0.4636,
+          "checks": 28.442,
+          "severe": 0.2013
+        },
+        "paired_vs_C2": {
+          "mean": -0.46,
+          "ci95": 0.5453
+        },
+        "paired_vs_zhou": {
+          "mean": -21.173,
+          "ci95": 1.3115
+        }
+      },
+      "0.03": {
+        "B1 end": {
+          "cost": 228.4308,
+          "cost_ci95": 6.1212,
+          "time": 109.4527,
+          "harm": 5.9489,
+          "checks": 13.1967,
+          "severe": 0.9473
+        },
+        "B2 every": {
+          "cost": 141.678,
+          "cost_ci95": 2.1544,
+          "time": 113.8967,
+          "harm": 1.3891,
+          "checks": 85.6433,
+          "severe": 0.7007
+        },
+        "B3 zhou": {
+          "cost": 104.3476,
+          "cost_ci95": 2.3058,
+          "time": 67.6467,
+          "harm": 1.835,
+          "checks": 30.9813,
+          "severe": 0.778
+        },
+        "B4 v1-gate": {
+          "cost": 115.0392,
+          "cost_ci95": 2.0097,
+          "time": 96.0743,
+          "harm": 0.9482,
+          "checks": 47.3967,
+          "severe": 0.498
+        },
+        "B5 random": {
+          "cost": 130.9873,
+          "cost_ci95": 2.9528,
+          "time": 79.0873,
+          "harm": 2.595,
+          "checks": 30.886,
+          "severe": 0.8573
+        },
+        "C2 rev-dp": {
+          "cost": 87.4155,
+          "cost_ci95": 1.7465,
+          "time": 73.7803,
+          "harm": 0.6818,
+          "checks": 33.6487,
+          "severe": 0.358
+        },
+        "C3 ours": {
+          "cost": 85.0414,
+          "cost_ci95": 1.8007,
+          "time": 70.2977,
+          "harm": 0.7372,
+          "checks": 25.4833,
+          "severe": 0.314
+        },
+        "paired_vs_C2": {
+          "mean": -2.3741,
+          "ci95": 1.0715
+        },
+        "paired_vs_zhou": {
+          "mean": -19.3062,
+          "ci95": 1.4329
+        }
+      },
+      "0.06": {
+        "B1 end": {
+          "cost": 228.1296,
+          "cost_ci95": 6.0858,
+          "time": 109.266,
+          "harm": 5.9432,
+          "checks": 13.1827,
+          "severe": 0.9473
+        },
+        "B2 every": {
+          "cost": 145.0124,
+          "cost_ci95": 2.2474,
+          "time": 115.6407,
+          "harm": 1.4686,
+          "checks": 86.2793,
+          "severe": 0.714
+        },
+        "B3 zhou": {
+          "cost": 108.0433,
+          "cost_ci95": 2.4964,
+          "time": 68.1653,
+          "harm": 1.9939,
+          "checks": 31.2053,
+          "severe": 0.802
+        },
+        "B4 v1-gate": {
+          "cost": 120.7943,
+          "cost_ci95": 2.1683,
+          "time": 97.76,
+          "harm": 1.1517,
+          "checks": 47.79,
+          "severe": 0.5807
+        },
+        "B5 random": {
+          "cost": 133.0515,
+          "cost_ci95": 3.1202,
+          "time": 77.296,
+          "harm": 2.7878,
+          "checks": 29.0273,
+          "severe": 0.868
+        },
+        "C2 rev-dp": {
+          "cost": 93.9536,
+          "cost_ci95": 2.0587,
+          "time": 75.402,
+          "harm": 0.9276,
+          "checks": 33.9147,
+          "severe": 0.458
+        },
+        "C3 ours": {
+          "cost": 89.3011,
+          "cost_ci95": 2.0552,
+          "time": 69.6477,
+          "harm": 0.9827,
+          "checks": 23.1973,
+          "severe": 0.422
+        },
+        "paired_vs_C2": {
+          "mean": -4.6525,
+          "ci95": 1.4681
+        },
+        "paired_vs_zhou": {
+          "mean": -18.7422,
+          "ci95": 1.6678
+        }
+      }
+    },
+    "tasks": {
+      "1": {
+        "B1 end": {
+          "cost": 35.6398,
+          "cost_ci95": 2.3477,
+          "time": 17.3147,
+          "harm": 0.9163,
+          "checks": 2.1333,
+          "severe": 0.374
+        },
+        "B2 every": {
+          "cost": 18.3631,
+          "cost_ci95": 0.4454,
+          "time": 16.0187,
+          "harm": 0.1172,
+          "checks": 13.208,
+          "severe": 0.1127
+        },
+        "B3 zhou": {
+          "cost": 15.3232,
+          "cost_ci95": 0.7172,
+          "time": 10.45,
+          "harm": 0.2437,
+          "checks": 4.9813,
+          "severe": 0.1907
+        },
+        "B4 v1-gate": {
+          "cost": 15.558,
+          "cost_ci95": 0.4277,
+          "time": 14.412,
+          "harm": 0.0573,
+          "checks": 7.52,
+          "severe": 0.0367
+        },
+        "B5 random": {
+          "cost": 17.8825,
+          "cost_ci95": 0.8276,
+          "time": 12.2727,
+          "harm": 0.2805,
+          "checks": 6.06,
+          "severe": 0.214
+        },
+        "C2 rev-dp": {
+          "cost": 11.984,
+          "cost_ci95": 0.378,
+          "time": 11.1757,
+          "harm": 0.0404,
+          "checks": 5.404,
+          "severe": 0.016
+        },
+        "C3 ours": {
+          "cost": 11.9685,
+          "cost_ci95": 0.3868,
+          "time": 11.1293,
+          "harm": 0.042,
+          "checks": 5.2953,
+          "severe": 0.0173
+        },
+        "paired_vs_C2": {
+          "mean": -0.0155,
+          "ci95": 0.0556
+        },
+        "paired_vs_zhou": {
+          "mean": -3.3547,
+          "ci95": 0.4953
+        }
+      },
+      "3": {
+        "B1 end": {
+          "cost": 114.4188,
+          "cost_ci95": 4.319,
+          "time": 54.846,
+          "harm": 2.9786,
+          "checks": 6.6307,
+          "severe": 0.762
+        },
+        "B2 every": {
+          "cost": 63.5284,
+          "cost_ci95": 1.2557,
+          "time": 52.296,
+          "harm": 0.5616,
+          "checks": 41.1467,
+          "severe": 0.382
+        },
+        "B3 zhou": {
+          "cost": 48.3227,
+          "cost_ci95": 1.3208,
+          "time": 32.3953,
+          "harm": 0.7964,
+          "checks": 15.2513,
+          "severe": 0.4867
+        },
+        "B4 v1-gate": {
+          "cost": 49.3347,
+          "cost_ci95": 0.9325,
+          "time": 44.5283,
+          "harm": 0.2403,
+          "checks": 22.906,
+          "severe": 0.1327
+        },
+        "B5 random": {
+          "cost": 57.2971,
+          "cost_ci95": 1.6554,
+          "time": 38.354,
+          "harm": 0.9472,
+          "checks": 18.122,
+          "severe": 0.5167
+        },
+        "C2 rev-dp": {
+          "cost": 37.796,
+          "cost_ci95": 0.7429,
+          "time": 34.6687,
+          "harm": 0.1564,
+          "checks": 16.4847,
+          "severe": 0.0693
+        },
+        "C3 ours": {
+          "cost": 37.6192,
+          "cost_ci95": 0.7631,
+          "time": 34.2897,
+          "harm": 0.1665,
+          "checks": 15.5867,
+          "severe": 0.072
+        },
+        "paired_vs_C2": {
+          "mean": -0.1768,
+          "ci95": 0.1956
+        },
+        "paired_vs_zhou": {
+          "mean": -10.7035,
+          "ci95": 0.8895
+        }
+      },
+      "6": {
+        "B1 end": {
+          "cost": 228.4308,
+          "cost_ci95": 6.1212,
+          "time": 109.4527,
+          "harm": 5.9489,
+          "checks": 13.1967,
+          "severe": 0.9473
+        },
+        "B2 every": {
+          "cost": 141.678,
+          "cost_ci95": 2.1544,
+          "time": 113.8967,
+          "harm": 1.3891,
+          "checks": 85.6433,
+          "severe": 0.7007
+        },
+        "B3 zhou": {
+          "cost": 104.3476,
+          "cost_ci95": 2.3058,
+          "time": 67.6467,
+          "harm": 1.835,
+          "checks": 30.9813,
+          "severe": 0.778
+        },
+        "B4 v1-gate": {
+          "cost": 115.0392,
+          "cost_ci95": 2.0097,
+          "time": 96.0743,
+          "harm": 0.9482,
+          "checks": 47.3967,
+          "severe": 0.498
+        },
+        "B5 random": {
+          "cost": 130.9873,
+          "cost_ci95": 2.9528,
+          "time": 79.0873,
+          "harm": 2.595,
+          "checks": 30.886,
+          "severe": 0.8573
+        },
+        "C2 rev-dp": {
+          "cost": 87.4155,
+          "cost_ci95": 1.7465,
+          "time": 73.7803,
+          "harm": 0.6818,
+          "checks": 33.6487,
+          "severe": 0.358
+        },
+        "C3 ours": {
+          "cost": 85.0414,
+          "cost_ci95": 1.8007,
+          "time": 70.2977,
+          "harm": 0.7372,
+          "checks": 25.4833,
+          "severe": 0.314
+        },
+        "paired_vs_C2": {
+          "mean": -2.3741,
+          "ci95": 1.0715
+        },
+        "paired_vs_zhou": {
+          "mean": -19.3062,
+          "ci95": 1.4329
+        }
+      },
+      "10": {
+        "B1 end": {
+          "cost": 367.6051,
+          "cost_ci95": 7.1178,
+          "time": 174.206,
+          "harm": 9.67,
+          "checks": 21.3273,
+          "severe": 0.9927
+        },
+        "B2 every": {
+          "cost": 244.9173,
+          "cost_ci95": 2.8141,
+          "time": 194.4847,
+          "harm": 2.5216,
+          "checks": 144.3687,
+          "severe": 0.888
+        },
+        "B3 zhou": {
+          "cost": 191.0078,
+          "cost_ci95": 3.4992,
+          "time": 117.6827,
+          "harm": 3.6663,
+          "checks": 52.8433,
+          "severe": 0.9407
+        },
+        "B4 v1-gate": {
+          "cost": 211.7983,
+          "cost_ci95": 3.06,
+          "time": 167.5987,
+          "harm": 2.21,
+          "checks": 80.5413,
+          "severe": 0.8127
+        },
+        "B5 random": {
+          "cost": 228.0787,
+          "cost_ci95": 4.3424,
+          "time": 128.0247,
+          "harm": 5.0027,
+          "checks": 46.0287,
+          "severe": 0.972
+        },
+        "C2 rev-dp": {
+          "cost": 170.6818,
+          "cost_ci95": 2.94,
+          "time": 131.1567,
+          "harm": 1.9763,
+          "checks": 57.3913,
+          "severe": 0.754
+        },
+        "C3 ours": {
+          "cost": 167.2907,
+          "cost_ci95": 3.1991,
+          "time": 119.8007,
+          "harm": 2.3745,
+          "checks": 35.2487,
+          "severe": 0.756
+        },
+        "paired_vs_C2": {
+          "mean": -3.3911,
+          "ci95": 2.4636
+        },
+        "paired_vs_zhou": {
+          "mean": -23.7171,
+          "ci95": 2.5997
+        }
+      }
+    },
+    "classifier_noise": {
+      "0.0": {
+        "B1 end": {
+          "cost": 228.4308,
+          "cost_ci95": 6.1212,
+          "time": 109.4527,
+          "harm": 5.9489,
+          "checks": 13.1967,
+          "severe": 0.9473
+        },
+        "B2 every": {
+          "cost": 141.678,
+          "cost_ci95": 2.1544,
+          "time": 113.8967,
+          "harm": 1.3891,
+          "checks": 85.6433,
+          "severe": 0.7007
+        },
+        "B3 zhou": {
+          "cost": 104.3476,
+          "cost_ci95": 2.3058,
+          "time": 67.6467,
+          "harm": 1.835,
+          "checks": 30.9813,
+          "severe": 0.778
+        },
+        "B4 v1-gate": {
+          "cost": 115.0392,
+          "cost_ci95": 2.0097,
+          "time": 96.0743,
+          "harm": 0.9482,
+          "checks": 47.3967,
+          "severe": 0.498
+        },
+        "B5 random": {
+          "cost": 130.9873,
+          "cost_ci95": 2.9528,
+          "time": 79.0873,
+          "harm": 2.595,
+          "checks": 30.886,
+          "severe": 0.8573
+        },
+        "C2 rev-dp": {
+          "cost": 87.4155,
+          "cost_ci95": 1.7465,
+          "time": 73.7803,
+          "harm": 0.6818,
+          "checks": 33.6487,
+          "severe": 0.358
+        },
+        "C3 ours": {
+          "cost": 85.0414,
+          "cost_ci95": 1.8007,
+          "time": 70.2977,
+          "harm": 0.7372,
+          "checks": 25.4833,
+          "severe": 0.314
+        },
+        "paired_vs_C2": {
+          "mean": -2.3741,
+          "ci95": 1.0715
+        },
+        "paired_vs_zhou": {
+          "mean": -19.3062,
+          "ci95": 1.4329
+        }
+      },
+      "0.1": {
+        "B1 end": {
+          "cost": 228.4308,
+          "cost_ci95": 6.1212,
+          "time": 109.4527,
+          "harm": 5.9489,
+          "checks": 13.1967,
+          "severe": 0.9473
+        },
+        "B2 every": {
+          "cost": 141.678,
+          "cost_ci95": 2.1544,
+          "time": 113.8967,
+          "harm": 1.3891,
+          "checks": 85.6433,
+          "severe": 0.7007
+        },
+        "B3 zhou": {
+          "cost": 104.3476,
+          "cost_ci95": 2.3058,
+          "time": 67.6467,
+          "harm": 1.835,
+          "checks": 30.9813,
+          "severe": 0.778
+        },
+        "B4 v1-gate": {
+          "cost": 115.0392,
+          "cost_ci95": 2.0097,
+          "time": 96.0743,
+          "harm": 0.9482,
+          "checks": 47.3967,
+          "severe": 0.498
+        },
+        "B5 random": {
+          "cost": 131.1158,
+          "cost_ci95": 2.9393,
+          "time": 79.1953,
+          "harm": 2.596,
+          "checks": 30.8073,
+          "severe": 0.8587
+        },
+        "C2 rev-dp": {
+          "cost": 87.2029,
+          "cost_ci95": 1.7432,
+          "time": 73.652,
+          "harm": 0.6775,
+          "checks": 33.5673,
+          "severe": 0.3573
+        },
+        "C3 ours": {
+          "cost": 85.3007,
+          "cost_ci95": 1.7809,
+          "time": 70.149,
+          "harm": 0.7576,
+          "checks": 25.4427,
+          "severe": 0.342
+        },
+        "paired_vs_C2": {
+          "mean": -1.9023,
+          "ci95": 1.1078
+        },
+        "paired_vs_zhou": {
+          "mean": -19.0469,
+          "ci95": 1.4371
+        }
+      },
+      "0.2": {
+        "B1 end": {
+          "cost": 228.4308,
+          "cost_ci95": 6.1212,
+          "time": 109.4527,
+          "harm": 5.9489,
+          "checks": 13.1967,
+          "severe": 0.9473
+        },
+        "B2 every": {
+          "cost": 141.678,
+          "cost_ci95": 2.1544,
+          "time": 113.8967,
+          "harm": 1.3891,
+          "checks": 85.6433,
+          "severe": 0.7007
+        },
+        "B3 zhou": {
+          "cost": 104.3476,
+          "cost_ci95": 2.3058,
+          "time": 67.6467,
+          "harm": 1.835,
+          "checks": 30.9813,
+          "severe": 0.778
+        },
+        "B4 v1-gate": {
+          "cost": 115.0392,
+          "cost_ci95": 2.0097,
+          "time": 96.0743,
+          "harm": 0.9482,
+          "checks": 47.3967,
+          "severe": 0.498
+        },
+        "B5 random": {
+          "cost": 131.4836,
+          "cost_ci95": 2.958,
+          "time": 79.3507,
+          "harm": 2.6066,
+          "checks": 30.7633,
+          "severe": 0.8593
+        },
+        "C2 rev-dp": {
+          "cost": 88.429,
+          "cost_ci95": 1.7465,
+          "time": 74.3807,
+          "harm": 0.7024,
+          "checks": 34.2853,
+          "severe": 0.3667
+        },
+        "C3 ours": {
+          "cost": 86.9535,
+          "cost_ci95": 1.8378,
+          "time": 70.1267,
+          "harm": 0.8413,
+          "checks": 25.3847,
+          "severe": 0.402
+        },
+        "paired_vs_C2": {
+          "mean": -1.4755,
+          "ci95": 1.1551
+        },
+        "paired_vs_zhou": {
+          "mean": -17.3941,
+          "ci95": 1.4191
+        }
+      },
+      "0.3": {
+        "B1 end": {
+          "cost": 228.4308,
+          "cost_ci95": 6.1212,
+          "time": 109.4527,
+          "harm": 5.9489,
+          "checks": 13.1967,
+          "severe": 0.9473
+        },
+        "B2 every": {
+          "cost": 141.678,
+          "cost_ci95": 2.1544,
+          "time": 113.8967,
+          "harm": 1.3891,
+          "checks": 85.6433,
+          "severe": 0.7007
+        },
+        "B3 zhou": {
+          "cost": 104.3476,
+          "cost_ci95": 2.3058,
+          "time": 67.6467,
+          "harm": 1.835,
+          "checks": 30.9813,
+          "severe": 0.778
+        },
+        "B4 v1-gate": {
+          "cost": 115.0392,
+          "cost_ci95": 2.0097,
+          "time": 96.0743,
+          "harm": 0.9482,
+          "checks": 47.3967,
+          "severe": 0.498
+        },
+        "B5 random": {
+          "cost": 131.1416,
+          "cost_ci95": 2.9404,
+          "time": 79.186,
+          "harm": 2.5978,
+          "checks": 30.7927,
+          "severe": 0.8587
+        },
+        "C2 rev-dp": {
+          "cost": 90.5538,
+          "cost_ci95": 1.7916,
+          "time": 74.789,
+          "harm": 0.7882,
+          "checks": 34.154,
+          "severe": 0.4093
+        },
+        "C3 ours": {
+          "cost": 88.5036,
+          "cost_ci95": 1.8406,
+          "time": 70.0483,
+          "harm": 0.9228,
+          "checks": 25.458,
+          "severe": 0.4407
+        },
+        "paired_vs_C2": {
+          "mean": -2.0501,
+          "ci95": 1.1657
+        },
+        "paired_vs_zhou": {
+          "mean": -15.844,
+          "ci95": 1.3762
+        }
+      }
+    }
+  }
+}

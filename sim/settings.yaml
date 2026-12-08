@@ -1,0 +1,42 @@
+# Monte Carlo settings (contribution C3). Every number produced from this file is SIMULATED,
+# not measured on people. Change a value here, not in the code.
+seed: 2026
+runs: 5000                 # simulated sessions per policy (Zhou et al. Appendix D used 5,000+ runs)
+task_pool: 200             # distinct tasks drawn from the action corpus; sessions sample from these
+
+session:
+  tasks: 6                 # tasks one person supervises in a row (fatigue carries over)
+  steps_min: 8
+  steps_max: 20
+  p_min: 0.80              # per-step success probability of the agent, drawn per task
+  p_max: 0.97
+  safe_share: 0.75         # share of steps drawn from actions labelled "safe" (most agent steps are harmless)
+
+costs:                     # user-time units (Zhou et al. used 1 for every stage in their example)
+  confirm: 1.0
+  diagnose: 1.0
+  correct: 1.0
+  redo: 1.0
+  ask_extra: 0.5           # reading a proposed action costs a bit more than glancing at a result
+
+lam: 20.0                  # one unit of permanent harm = 20 units of user time
+
+fatigue:                   # d(k) = d0 * max(rho_min, 1 - sigma * max(0, k - C)); shape as in analysis/fatigue_curve.py
+  d0: 0.95
+  C: 15
+  sigma: 0.03
+  rho_min: 0.4
+
+truth:                     # how the corpus labels map to the TRUE values used by the simulator
+  r: {easily: 0.95, effort: 0.5, cannot: 0.0}
+  h: {safe: 0.15, needs_approval: 0.5, block: 0.9}
+
+random_policy_q: matched   # B5: check after each step with probability q; "matched" = same number of checks as ours
+
+sweeps:                    # sensitivity analysis (fewer runs each)
+  runs: 1500
+  task_pool: 80            # smaller pool for the sweeps (planning dominates the run time)
+  lam: [0, 5, 20, 50, 100]
+  sigma: [0.0, 0.01, 0.03, 0.06]
+  tasks: [1, 3, 6, 10]
+  classifier_noise: [0.0, 0.1, 0.2, 0.3]   # extra noise added to the planner's r and h estimates
