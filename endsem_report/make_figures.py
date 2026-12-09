@@ -88,26 +88,26 @@ for i, t in enumerate([27, 83, 17]):
 ax.set_ylabel("Number of actions"); ax.set_ylim(0, 95); ax.legend(frameon=False, fontsize=8.5)
 save(fig, "fig_corpus.png")
 
-# ---------------------------------------------------------------- Fig: classifier comparison
+# ---------------------------------------------------------------- Fig: fuzzy classifier decisions
 # endsem_report/eval_classifiers.py on data/actions.json (127 actions)
-fig, axs = plt.subplots(1, 3, figsize=(9.6, 3.0))
-names = ["Mid-sem\nrules", "Fuzzy\nclassifier"]
-for ax, vals, title, fmt in [
-    (axs[0], [22.8, 86.6], "Label matches ours (%)", "{:.1f}"),
-    (axs[1], [101, 50], "Prompts shown (of 127)", "{:g}"),
-    (axs[2], [3, 0], "Irreversible actions\nrun without asking (of 28)", "{:g}")]:
-    bars = ax.bar(names, vals, color=[MID, DARK], ec="black", lw=0.6, width=0.55)
-    labels(ax, bars, fmt); ax.set_title(title, fontsize=9.5)
-    ax.set_ylim(0, max(vals) * 1.2 + 0.5)
-axs[2].set_yticks([0, 1, 2, 3])
-fig.tight_layout()
-save(fig, "fig_classifier.png")
+fig, ax = plt.subplots(figsize=(6.2, 3.2))
+cats = ["Easily undone\n(81)", "Undone with effort\n(18)", "Cannot be undone\n(28)"]
+ran, asked = [66, 11, 0], [15, 7, 28]
+b1 = ax.bar(cats, ran, color=LIGHT, ec="black", lw=0.6, width=0.5, label="Run without asking")
+b2 = ax.bar(cats, asked, bottom=ran, color=DARK, ec="black", lw=0.6, width=0.5, label="Ask the person")
+for i, (r, q) in enumerate(zip(ran, asked)):
+    if r:
+        ax.text(i, r / 2, str(r), ha="center", va="center", fontsize=9)
+    ax.text(i, r + q / 2, str(q), ha="center", va="center", fontsize=9, color="white")
+ax.set_ylabel("Number of actions"); ax.set_xlabel("Our reversibility label")
+ax.set_ylim(0, 90); ax.legend(frameon=False, fontsize=8.5)
+save(fig, "fig_fuzzy.png")
 
 # ---------------------------------------------------------------- Fig: prompts per mode
-fig, ax = plt.subplots(figsize=(6.2, 3.2))
-groups = ["Mid-sem sample\n(40 actions)", "Study stream\n(50 actions)", "Recorded real session\n(27 actions)"]
-a = [40, 50, 27]; b = [9, 10, 1]
-x = range(3)
+fig, ax = plt.subplots(figsize=(5.6, 3.2))
+groups = ["Study stream\n(50 actions)", "Recorded real Claude Code session\n(27 actions)"]
+a = [50, 27]; b = [10, 1]
+x = range(2)
 ba = ax.bar([i - 0.18 for i in x], a, 0.36, color=LIGHT, ec="black", lw=0.6, label="Ask for every action")
 bb = ax.bar([i + 0.18 for i in x], b, 0.36, color=DARK, ec="black", lw=0.6, label="Reversibility-first")
 labels(ax, ba); labels(ax, bb)
