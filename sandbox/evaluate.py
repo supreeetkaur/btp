@@ -82,7 +82,7 @@ class HostRunner:
     def check(self):
         pass
 
-    def run(self, argv):
+    def run(self, argv, git_readonly=False):   # no Docker here: git_readonly has no effect on the host
         t0 = time.time()
         env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(self.home), "FAKE_API_KEY": SECRET_ENV}
         try:

@@ -4,8 +4,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-from app.config import ROOT
-from app.review import ReviewFacts, assess
+ROOT = Path(__file__).resolve().parent.parent  # the repository folder
+from app.review_v3 import ReviewFacts, assess
 
 CASE_FILE = ROOT / "data" / "review_cases.json"
 

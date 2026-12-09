@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 
 MARKER = ".btp-demo"
-SCOPE = ("shop", "tests", "docs")
+SCOPE = (".",)          # the agent may work anywhere in the practice folder; review-v4 still guards .env and .git
 
 FILES = {
     "README.md": "# Corner Shop\n\nA tiny shop used to demonstrate the Oversight Console.\n\n"

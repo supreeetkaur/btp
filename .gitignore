@@ -12,3 +12,6 @@ data/exports/
 outputs/
 analysis/out_synthetic/
 data/live/
+data/raw/
+data/derived/big/
+report/build/

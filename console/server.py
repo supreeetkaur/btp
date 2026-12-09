@@ -162,6 +162,7 @@ def create_app(workspace, scope, url, use_docker=True, model=None, policy="undo-
         make_demo(c.root)
         new = Console(c.root, c.scope, policy=c.brain.policy, use_docker=False)
         new.sandbox, new.sandbox_note = c.sandbox, c.sandbox_note
+        new.brain.docker = c.sandbox is not None
         box["console"] = new
         for a in agents.values():
             a.console = new

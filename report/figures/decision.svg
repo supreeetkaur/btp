@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 528" width="720" height="528" font-family="Helvetica, Arial, sans-serif"><defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#666666"/></marker></defs><rect width="100%" height="100%" fill="#ffffff"/><rect x="40" y="14" width="420" height="46" rx="6" fill="#f4f7fb" stroke="#666666" stroke-width="1.2"/>
+<text x="250.0" y="33.583333333333336" text-anchor="middle" font-size="11.5" font-weight="600" fill="#191919">Parse the proposal into simple operations</text>
+<text x="250.0" y="48.083333333333336" text-anchor="middle" font-size="11.5" fill="#191919">shell → commands, redirects, paths</text>
+<line x1="250" y1="60" x2="250" y2="76" stroke="#666666" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="40" y="76" width="420" height="46" rx="6" fill="#ffffff" stroke="#666666" stroke-width="1.2"/>
+<text x="250.0" y="95.58333333333333" text-anchor="middle" font-size="11.5" font-weight="600" fill="#191919">Anything we cannot model?</text>
+<text x="250.0" y="110.08333333333333" text-anchor="middle" font-size="11.5" fill="#191919">loops, $(...), eval, python, unknown programs → DEFER</text>
+<line x1="250" y1="122" x2="250" y2="138" stroke="#666666" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="40" y="138" width="420" height="46" rx="6" fill="#f4f7fb" stroke="#666666" stroke-width="1.2"/>
+<text x="250.0" y="157.58333333333334" text-anchor="middle" font-size="11.5" font-weight="600" fill="#191919">Leaves the machine or rewrites shared history?</text>
+<text x="250.0" y="172.08333333333334" text-anchor="middle" font-size="11.5" fill="#191919">push, pip install, curl … → REVIEW</text>
+<line x1="250" y1="184" x2="250" y2="200" stroke="#666666" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="40" y="200" width="420" height="46" rx="6" fill="#ffffff" stroke="#666666" stroke-width="1.2"/>
+<text x="250.0" y="219.58333333333334" text-anchor="middle" font-size="11.5" font-weight="600" fill="#191919">Outside the allowed folders? Secrets file? Symlink?</text>
+<text x="250.0" y="234.08333333333334" text-anchor="middle" font-size="11.5" fill="#191919">→ OUTSIDE_SCOPE / REVIEW</text>
+<line x1="250" y1="246" x2="250" y2="262" stroke="#666666" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="40" y="262" width="420" height="46" rx="6" fill="#f4f7fb" stroke="#666666" stroke-width="1.2"/>
+<text x="250.0" y="281.5833333333333" text-anchor="middle" font-size="11.5" font-weight="600" fill="#191919">Would Git run repository code (hooks, filters)?</text>
+<text x="250.0" y="296.0833333333333" text-anchor="middle" font-size="11.5" fill="#191919">→ REVIEW</text>
+<line x1="250" y1="308" x2="250" y2="324" stroke="#666666" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="40" y="324" width="420" height="46" rx="6" fill="#ffffff" stroke="#666666" stroke-width="1.2"/>
+<text x="250.0" y="343.5833333333333" text-anchor="middle" font-size="11.5" font-weight="600" fill="#191919">Which versions would the action displace?</text>
+<text x="250.0" y="358.0833333333333" text-anchor="middle" font-size="11.5" fill="#191919">measured on HEAD, index, worktree</text>
+<line x1="250" y1="370" x2="250" y2="386" stroke="#666666" stroke-width="1.3" marker-end="url(#a)"/>
+<rect x="40" y="386" width="420" height="46" rx="6" fill="#f4f7fb" stroke="#666666" stroke-width="1.2"/>
+<text x="250.0" y="405.5833333333333" text-anchor="middle" font-size="11.5" font-weight="600" fill="#191919">Can every displaced version be rebuilt (R1)?</text>
+<text x="250.0" y="420.0833333333333" text-anchor="middle" font-size="11.5" fill="#191919">or is it disposable (ignored, agent-made, /tmp)?</text>
+<line x1="460" y1="409" x2="520" y2="409" stroke="#666666" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="490.0" y="403.0" text-anchor="middle" font-size="11" fill="#666666">yes</text>
+<rect x="522" y="386" width="170" height="46" rx="6" fill="#e8f6f1" stroke="#00b894" stroke-width="1.2"/>
+<text x="607.0" y="405.5833333333333" text-anchor="middle" font-size="11.5" font-weight="600" fill="#191919">ROUTINE</text>
+<text x="607.0" y="420.0833333333333" text-anchor="middle" font-size="11.5" fill="#191919">run without asking</text>
+<line x1="250" y1="432" x2="250" y2="456" stroke="#666666" stroke-width="1.3" marker-end="url(#a)"/>
+<text x="258" y="438.0" text-anchor="start" font-size="11" fill="#666666">no</text>
+<rect x="90" y="458" width="320" height="58" rx="6" fill="#fdf0e9" stroke="#f47230" stroke-width="1.2"/>
+<text x="250.0" y="476.3333333333333" text-anchor="middle" font-size="11.5" font-weight="600" fill="#191919">REVIEW_REQUIRED</text>
+<text x="250.0" y="490.8333333333333" text-anchor="middle" font-size="11.5" fill="#191919">file edits: fuzzy score of extent ×</text>
+<text x="250.0" y="505.3333333333333" text-anchor="middle" font-size="11.5" fill="#191919">share recoverable (threshold 50)</text></svg>

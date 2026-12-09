@@ -49,6 +49,7 @@ class Console:
             else:
                 self.sandbox = DockerSandbox(self.root, limits=Limits(timeout_sec=timeout), env=GIT_IDENTITY)
                 self.sandbox_note = "Docker sandbox: no network, read-only system, 512 MB, 1 CPU, 128 processes."
+        self.brain.docker = self.sandbox is not None     # review-v4's "defer" runs only inside the sandbox
         self.events = []
         self.cond = asyncio.Condition()
         self.turns, self.actions, self.undos = {}, {}, {}
@@ -165,12 +166,17 @@ class Console:
         return self._agent_view(act, name)
 
     def _execute(self, act, decision, name, args):
+        if not decision.read_only:                      # review-v4 session memory: the agent's own files
+            if name == "run_command":
+                self.brain.remember("command", args["command"])
+            elif name in {"write_file", "edit_file", "delete_file"}:
+                self.brain.remember(name.split("_")[0], str(args.get("path", "")))
         with self.lock:
             if decision.snapshot:
                 act["snapshot"] = self.engine.snapshot(label=f"before: {act['title']}"[:120], action=act["title"])["id"]
             t0 = time.time()
             if name == "run_command":
-                self._run_command(act, args["command"])
+                self._run_command(act, args["command"], decision.git_readonly)
             else:
                 self._file_op(act, name, args)
             act["seconds"] = act["seconds"] or round(time.time() - t0, 2)
@@ -180,11 +186,11 @@ class Console:
             if act["status"] == "running":
                 act["status"] = "done"
 
-    def _run_command(self, act, command):
+    def _run_command(self, act, command, git_readonly=False):
         if self.sandbox:
             act["where"] = "docker"
             try:
-                out = self.sandbox.run(["sh", "-c", command])
+                out = self.sandbox.run(["sh", "-c", command], git_readonly=git_readonly)
             except SandboxUnavailable as exc:
                 act["status"], act["stderr"] = "failed", str(exc)
                 return

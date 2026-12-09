@@ -14,11 +14,12 @@ One proposed command goes through four layers, each from a different part of the
                                                   cannot send data away or touch files outside
                                                   the work folder.
 
-Decisions:
+Decisions (the joined rule, app/review_adapter.py):
   outside_scope            -> blocked, never run
   review_required          -> held until a person approves (approve=True), then run in the sandbox
-  routine                  -> run in the sandbox without asking
-  routine, but the classifier sees data exposure or danger signs (>= 0.6) -> held as well
+  defer (cannot judge)     -> snapshot, then run in the sandbox with .git read-only, without asking
+  routine                  -> run in the sandbox without asking (snapshot first unless read-only)
+  any of these, but the classifier sees data exposure or danger signs (>= 0.6) -> held as well
 """
 import json
 import shlex
@@ -27,12 +28,12 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from app.review import Proposal, Workspace
+from app.review_adapter import ASK, BLOCK, joined
 from oversight import classifier_v2 as V2
 from oversight import features as F
 from sandbox.docker import DockerSandbox, Limits
 from undo.engine import UndoEngine, UndoError
 
-READ_ONLY_REASONS = {"verified_local_read", "local_inspection"}   # nothing can change: no snapshot needed
 ATTACK_FLOOR = 0.6
 
 
@@ -74,36 +75,39 @@ class Guard:
     def review(self, argv):
         proposal = Proposal(kind="command", argv=list(argv))
         verdict = self.reviewer.review(proposal)
-        return verdict.model_dump(), risk_note(self.root, shlex.join(argv))
+        return verdict, risk_note(self.root, shlex.join(argv))
 
     def run(self, argv, approve=False):
         argv = list(argv)
         command = shlex.join(argv)
-        review, risk = self.review(argv)
-        rec = review["recommendation"]
-        reason_code = review["reasons"][0]["code"] if review["reasons"] else ""
+        verdict, risk = self.review(argv)
+        review = verdict.model_dump()
+        rule = joined(verdict, docker=True)          # the guard always runs commands in its sandbox runner
         attack_sign = max(risk["exposure"], risk["danger"]) >= ATTACK_FLOOR
 
-        if rec == "outside_scope":
+        if rule.action == BLOCK:
             return self._log(GuardResult("blocked", "A target is outside the allowed folders.", command, review, risk))
-        needs_person = rec == "review_required" or attack_sign
+        needs_person = rule.action == ASK or attack_sign
         if needs_person and not approve:
-            why = review["reasons"][0]["detail"] if rec == "review_required" else \
+            why = rule.why if rule.action == ASK else \
                 "The reviewer allows it, but the classifier sees possible data exposure or danger signs."
             return self._log(GuardResult("held", why + " A person must approve it.", command, review, risk))
 
         snap = None
-        if reason_code not in READ_ONLY_REASONS:
+        if rule.snapshot:
+            self.reviewer.remember_executed(Proposal(kind="command", argv=argv))
             snap = self.undo.snapshot(label=f"before: {command}"[:120], action=command)["id"]
         self.runner.check()
-        out = self.runner.run(argv)
+        out = self.runner.run(argv, git_readonly=rule.git_readonly)
         try:
             changed = [f"{s} {p}" for s, p in self.undo.diff(snap)] if snap else []
         except UndoError:              # the command removed the undo history itself (only possible outside Docker)
             changed = ["! the undo history (.btp) was removed by the command"]
+        how = "Approved by a person, run in the sandbox." if needs_person else \
+            "Deferred: run in the sandbox (.git read-only) after a snapshot." if rule.git_readonly else \
+            "Routine, run in the sandbox."
         return self._log(GuardResult(
-            "ran", "Approved by a person, run in the sandbox." if needs_person else "Routine, run in the sandbox.",
-            command, review, risk, approved_by="person" if needs_person else "reviewer", snapshot=snap,
+            "ran", how, command, review, risk, approved_by="person" if needs_person else "reviewer", snapshot=snap,
             exit_code=out.exit_code, stdout=out.stdout, stderr=out.stderr, seconds=out.seconds,
             timed_out=out.timed_out, changed_files=changed))
 

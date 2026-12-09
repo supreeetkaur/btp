@@ -92,7 +92,7 @@ class DockerSandbox:
         if not image_exists(self.image):
             raise SandboxUnavailable(f"The image {self.image} is missing. Build it with: python -m sandbox build")
 
-    def docker_args(self, name):
+    def docker_args(self, name, git_readonly=False):
         lim = self.limits
         args = ["docker", "run", "--rm", "--name", name,
                 "--network", lim.network,
@@ -104,16 +104,19 @@ class DockerSandbox:
                 "--workdir", "/work", "--env", "HOME=/tmp",
                 *[x for k, v in self.env.items() for x in ("--env", f"{k}={v}")],
                 "--mount", f"type=bind,src={self.root},dst=/work"]
-        for rel in (".btp", ".git/hooks", ".git/config"):     # protected paths: visible, not writable
+        # protected paths: visible, not writable. A deferred command (one the reviewer cannot judge) gets the
+        # whole .git read-only, because the snapshot covers the work files but not Git's own data.
+        protected = (".btp", ".git") if git_readonly else (".btp", ".git/hooks", ".git/config")
+        for rel in protected:
             if (self.root / rel).exists():
                 args += ["--mount", f"type=bind,src={self.root / rel},dst=/work/{rel},readonly"]
         return args + [self.image]
 
-    def run(self, argv):
+    def run(self, argv, git_readonly=False):
         if not argv or not all(isinstance(a, str) for a in argv):
             raise ValueError("argv must be a non-empty list of strings")
         name = "btp-sbx-" + uuid.uuid4().hex[:10]
-        args = self.docker_args(name)
+        args = self.docker_args(name, git_readonly)
         t0 = time.time()
         try:
             # The docker client needs the normal environment (HOME, DOCKER_HOST) to find Docker Desktop.

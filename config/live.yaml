@@ -1,5 +1,0 @@
-# Live gate: our idea running on a REAL AI agent (Claude Code).
-# Used by tools/live_gate.py. Change and save; the next tool call uses the new value.
-mode: "B"                       # B = reversibility-first (ask only when it cannot be undone) | A = ask about everything
-ask_levels: ["R3", "UNSURE"]    # Mode B asks for these levels. Add "R2" to be more careful.
-log_file: "data/live/live_log.jsonl"

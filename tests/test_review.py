@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from app.review import Proposal, ReviewFacts, Workspace, assess
+from app.review_v3 import Proposal, ReviewFacts, Workspace, assess
 
 
 class ReviewTests(unittest.TestCase):

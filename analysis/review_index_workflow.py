@@ -3,7 +3,7 @@ import tempfile
 from pathlib import Path
 
 from analysis.review_workflow import command, fixture_git, make_fixture, print_results
-from app.review import Workspace
+from app.review_v3 import Workspace
 
 
 CASES = (

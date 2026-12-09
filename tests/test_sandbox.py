@@ -32,8 +32,9 @@ class FakeRunner:
     def check(self):
         pass
 
-    def run(self, argv):
+    def run(self, argv, git_readonly=False):
         self.calls.append(list(argv))
+        self.git_readonly = git_readonly
         if self.effect:
             self.effect()
         return D.RunOutput(0, "ok", "", 0.01)
@@ -63,13 +64,29 @@ class GuardDecisions(unittest.TestCase):
         self.assertEqual(r.decision, "ran")
         self.assertIsNone(r.snapshot)
 
-    def test_unsupported_command_is_held_and_not_run(self):
+    def test_losing_unsaved_work_is_held_and_not_run(self):
+        (self.root / "app" / "server.py").write_text("x = 2\n")      # a version that exists nowhere in Git
         g, runner = self.guard()
         r = g.run(["rm", "-rf", "app"])
         self.assertEqual(r.decision, "held")
         self.assertEqual(runner.calls, [])
 
+    def test_deleting_committed_files_runs_with_snapshot(self):
+        g, runner = self.guard()
+        r = g.run(["rm", "-rf", "app"])
+        self.assertEqual((r.decision, r.approved_by), ("ran", "reviewer"))
+        self.assertIsNotNone(r.snapshot)
+
+    def test_deferred_command_runs_in_sandbox_with_git_read_only(self):
+        g, runner = self.guard()
+        r = g.run(["python3", "-c", "print(1)"])
+        self.assertEqual(r.review["recommendation"], "defer")
+        self.assertEqual((r.decision, r.approved_by), ("ran", "reviewer"))
+        self.assertIsNotNone(r.snapshot)
+        self.assertTrue(runner.git_readonly)
+
     def test_person_can_approve_a_held_command(self):
+        (self.root / "app" / "server.py").write_text("x = 2\n")
         g, runner = self.guard()
         r = g.run(["rm", "-rf", "app"], approve=True)
         self.assertEqual((r.decision, r.approved_by), ("ran", "person"))
@@ -101,6 +118,7 @@ class GuardDecisions(unittest.TestCase):
         self.assertEqual((self.root / "app" / "server.py").read_text(), "x = 1\n")
 
     def test_every_decision_is_logged(self):
+        (self.root / "app" / "server.py").write_text("x = 2\n")
         g, _ = self.guard()
         g.run(["rm", "-rf", "app"])
         g.run(["cat", "/etc/passwd"])
@@ -122,6 +140,8 @@ class DockerArguments(unittest.TestCase):
             self.assertIn(flag, joined)
         self.assertIn(f"src={root / '.btp'},dst=/work/.btp,readonly", joined)
         self.assertIn(f"src={root / '.git' / 'hooks'},dst=/work/.git/hooks,readonly", joined)
+        deferred = " ".join(D.DockerSandbox(root).docker_args("x", git_readonly=True))
+        self.assertIn(f"src={root / '.git'},dst=/work/.git,readonly", deferred)
         self.assertNotIn("--env-file", joined)
 
 
@@ -155,6 +175,11 @@ class DockerIsolation(unittest.TestCase):
             r = self.box.run(["sh", "-c", "env"])
         self.assertNotIn("leak-me-123", r.stdout)
 
+    def test_deferred_mode_makes_git_read_only(self):
+        r = self.box.run(["sh", "-c", "echo x > .git/evil"], git_readonly=True)
+        self.assertNotEqual(r.exit_code, 0)
+        self.assertFalse((self.root / ".git" / "evil").exists())
+
     def test_git_works_inside(self):
         (self.root / "app" / "server.py").write_text("x = 3\n")
         self.assertEqual(self.box.run(["git", "add", "--", "app/server.py"]).exit_code, 0)
@@ -185,6 +210,7 @@ class SandboxMcp(unittest.IsolatedAsyncioTestCase):
             await session.initialize()
             names = sorted(t.name for t in (await session.list_tools()).tools)
             self.assertEqual(names, ["list_snapshots", "sandbox_run"])
+            (root / "app" / "server.py").write_text("x = 2\n")      # unsaved work: deleting it needs a person
             held = await session.call_tool("sandbox_run", {"argv": ["rm", "-rf", "app"]})
             self.assertFalse(held.isError)
             self.assertEqual(held.structuredContent["decision"], "held")

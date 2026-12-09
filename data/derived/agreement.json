@@ -1,0 +1,5 @@
+{
+ "status": "pending",
+ "raters_found": [],
+ "message": "Waiting for two completed rater files in data/labels/."
+}

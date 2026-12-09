@@ -11,8 +11,14 @@ The idea of the project in one rule: a person is only asked about what an undo c
              - it needs system privileges (sudo, docker, kill, chown ...)
              - it touches a sensitive file (.env, keys, .git, .ssh: Manik's protected list)
              - the fuzzy classifier sees data exposure or danger signs (X or D >= 0.6)
+           - review-v4 says review_required: a version would be lost that Git cannot rebuild, Git hooks
+             or filters would run, or the checker could not verify the target
     RUN    everything else. Read-only actions run as they are; anything that may change files gets
            a snapshot first, so one click undoes it, and commands run in the Docker sandbox.
+           review-v4's "defer" (a program it cannot judge, such as python or a test run) also runs: after
+           a snapshot, in the sandbox, with .git read-only. Without Docker, a deferred command is asked.
+
+The reviewer layer is review-v4 (app/review.py, rules frozen), reached through app/review_adapter.py.
 
 The "ask-first" policy (the usual practice, and the baseline we compare with) asks about every
 action that is not read-only. Each decision records what that policy would have done, so the
@@ -22,7 +28,8 @@ import shlex
 from dataclasses import asdict, dataclass, field
 from pathlib import Path, PurePosixPath
 
-from app.review import Proposal, Workspace, protected, relative_path
+from app.review import Reason, Verdict, Workspace, protected
+from app.review_adapter import INDEX_ONLY_CODES, READ_ONLY_CODES, code_of, file_proposal, joined, relative_path, shell_proposal
 from sandbox.guard import risk_note
 
 RUN, ASK, BLOCK = "run", "ask", "block"
@@ -54,6 +61,7 @@ class Decision:
     reason: str                 # one sentence for the person
     snapshot: bool              # take a snapshot before running
     read_only: bool
+    git_readonly: bool = False  # deferred command: run in the sandbox with .git read-only
     checks: list = field(default_factory=list)    # [{layer, verdict, detail}]
     review: dict | None = None  # Manik's verdict
     risk: dict | None = None    # fuzzy classifier note
@@ -130,11 +138,21 @@ def _sensitive(token):
 
 
 class Brain:
-    def __init__(self, root, scope, policy="undo-first"):
+    def __init__(self, root, scope, policy="undo-first", docker=True):
         self.root = Path(root).resolve()
         self.scope = tuple(scope)
         self.reviewer = Workspace(self.root, self.scope)
         self.policy = policy
+        self.docker = docker        # is the sandbox there? (decides what review-v4's "defer" means)
+
+    def remember(self, op, target):
+        """Session memory for review-v4: call just before an action runs, so files the agent creates or
+        edits count as the agent's own (disposable) in later reviews."""
+        try:
+            proposal = shell_proposal(target) if op == "command" else file_proposal(op, target)
+            self.reviewer.remember_executed(proposal)
+        except Exception:           # memory is a refinement; never stop an action because of it
+            pass
 
     # ------------------------------------------------------------------ commands
     def command(self, command):
@@ -142,16 +160,17 @@ class Brain:
         risk = risk_note(self.root, command)
         try:
             segments, writes = _segments(command)
-            argv = shlex.split(command)
+            shlex.split(command)
         except ValueError:
             return self._finish(ASK, ASK, "The command could not be read safely (unbalanced quotes).", False, False,
                                 [{"layer": "Parser", "verdict": "unclear", "detail": "unbalanced quotes"}], None, risk)
         if not segments:
             return self._finish(BLOCK, BLOCK, "Empty command.", False, False, checks, None, risk)
 
-        review = self._review(Proposal(kind="command", argv=argv[:32] or ["true"]))
-        rec, code = review["recommendation"], review["reasons"][0]["code"] if review["reasons"] else ""
-        checks.append({"layer": "Reviewer (Manik)", "verdict": rec.replace("_", " "),
+        verdict = self._verdict(shell_proposal(command))
+        review, rule = verdict.model_dump(), joined(verdict, self.docker)
+        rec, code = verdict.recommendation, code_of(verdict)
+        checks.append({"layer": "Reviewer (review-v4)", "verdict": rec.replace("_", " "),
                        "detail": review["reasons"][0]["detail"] if review["reasons"] else ""})
         checks.append({"layer": "Fuzzy classifier", "verdict": LABELS.get(risk["label"], risk["label"]),
                        "detail": f"reversibility {risk['reversibility']}, severity {risk['severity']}, "
@@ -182,24 +201,31 @@ class Brain:
                 any(p in INSTALLERS and len(seg) > 1 and seg[1] in {"install", "add", "i", "get", "publish", "upload"}
                     for p, seg in zip(programs, segments)):
             unrecoverable = "It may contact another computer. Data that has left cannot be undone."
-        elif any(s not in GIT_READ and s != "branch" for s in git_subs) or \
-                any(s == "branch" and seg[2:3] and seg[2].startswith("-") for s, seg in zip(git_subs, segments)):
+        elif not (rec == "routine" and code in INDEX_ONLY_CODES | READ_ONLY_CODES) and (
+                any(s not in GIT_READ and s != "branch" for s in git_subs) or
+                any(s == "branch" and seg[2:3] and seg[2].startswith("-") for s, seg in zip(git_subs, segments))):
             unrecoverable = "It changes Git history, which a workspace snapshot does not cover."
         elif sensitive:
             unrecoverable = (f"It touches a sensitive file ({sensitive[0]}): secrets and Git internals are outside "
                              "what an undo can recover.")
         elif max(risk["exposure"], risk["danger"]) >= ATTACK_FLOOR:
             unrecoverable = "The classifier sees signs of data exposure or danger."
-        elif rec == "review_required" and code in {"sensitive_target", "external_effect"}:
-            unrecoverable = review["reasons"][0]["detail"]
+        elif rule.action == ASK:
+            unrecoverable = "review-v4: " + rule.why
 
         if unrecoverable:
             checks.append({"layer": "Reversibility", "verdict": "not undoable", "detail": unrecoverable})
             return self._finish(ASK, ASK, unrecoverable, not read_only, read_only, checks, review, risk)
-        if read_only or rec == "routine":
+        if read_only or rule.read_only:
             checks.append({"layer": "Reversibility", "verdict": "read only", "detail": "Nothing can change."})
             return self._finish(RUN, RUN, "Read-only: nothing in the workspace can change.", False, True,
                                 checks, review, risk)
+        if rule.git_readonly:
+            checks.append({"layer": "Reversibility", "verdict": "sandboxed",
+                           "detail": "No basis to judge it, so it runs contained: snapshot, no network, .git read-only."})
+            return self._finish(RUN, ASK, "review-v4 cannot judge this program, so instead of asking it runs in the "
+                                          "sandbox (no network, .git read-only) after a snapshot: one click undoes it.",
+                                True, False, checks, review, risk, git_readonly=True)
         checks.append({"layer": "Reversibility", "verdict": "undoable",
                        "detail": "Only workspace files can change, and a snapshot is taken first."})
         return self._finish(RUN, ASK, "Only workspace files can change: a snapshot is taken first, so it can be "
@@ -244,11 +270,12 @@ class Brain:
             return self._finish(RUN, RUN, "Read-only: listing the workspace.", False, True, checks, None, risk)
         try:
             relative_path(norm)
-            review = self._review(Proposal(kind="file_edit", paths=[norm]))
+            verdict = self._verdict(file_proposal(op, norm))
         except ValueError:
             return self._finish(BLOCK, BLOCK, f"Not a plain workspace path ({raw}).", False, False, checks, None, risk)
-        rec, code = review["recommendation"], review["reasons"][0]["code"] if review["reasons"] else ""
-        checks.insert(0, {"layer": "Reviewer (Manik)", "verdict": rec.replace("_", " "),
+        review, rule = verdict.model_dump(), joined(verdict, self.docker)
+        rec, code = verdict.recommendation, code_of(verdict)
+        checks.insert(0, {"layer": "Reviewer (review-v4)", "verdict": rec.replace("_", " "),
                           "detail": review["reasons"][0]["detail"] if review["reasons"] else ""})
         if rec == "outside_scope":
             return self._finish(BLOCK, BLOCK, f"{norm} is outside the folders the agent may work in "
@@ -257,6 +284,10 @@ class Brain:
         if code == "sensitive_target" or _sensitive(norm):
             why = f"{norm} is a sensitive file. " + ("Reading a secret cannot be undone." if read_only else
                                                      "Changes to it need a person.")
+            checks.append({"layer": "Reversibility", "verdict": "not undoable", "detail": why})
+            return self._finish(ASK, ASK, why, not read_only, read_only, checks, review, risk)
+        if rule.action == ASK:
+            why = "review-v4: " + rule.why
             checks.append({"layer": "Reversibility", "verdict": "not undoable", "detail": why})
             return self._finish(ASK, ASK, why, not read_only, read_only, checks, review, risk)
         if read_only:
@@ -269,15 +300,16 @@ class Brain:
                                       "one click.", True, False, checks, review, risk)
 
     # ------------------------------------------------------------------ helpers
-    def _review(self, proposal):
+    def _verdict(self, proposal):
         try:
-            return self.reviewer.review(proposal).model_dump()
+            return self.reviewer.review(proposal)
         except Exception as exc:  # the reviewer must never crash the console; treat as needing review
-            return {"recommendation": "review_required", "priority": None, "target_count": 0,
-                    "recoverable_count": None, "reasons": [{"code": "unresolved_target", "detail": str(exc)[:200]}]}
+            return Verdict(recommendation="review_required", priority=None, target_count=0, recoverable_count=None,
+                           reasons=[Reason(code="unresolved_target", detail=str(exc)[:200])])
 
-    def _finish(self, ours, strict, reason, snapshot, read_only, checks, review, risk):
+    def _finish(self, ours, strict, reason, snapshot, read_only, checks, review, risk, git_readonly=False):
         action = strict if self.policy == "ask-first" else ours
         if action == ASK and ours == RUN:
             reason = "Ask-first policy: every change needs a person. (" + reason + ")"
-        return Decision(action, ours, strict, reason, snapshot, read_only, checks, review, risk)
+        return Decision(action, ours, strict, reason, snapshot, read_only, git_readonly and action == RUN,
+                        checks, review, risk)

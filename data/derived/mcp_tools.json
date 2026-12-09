@@ -1,0 +1,161 @@
+[
+ {
+  "type": "function",
+  "function": {
+   "name": "review_action",
+   "description": "Review a proposed local action before it runs. Pass a command as argv tokens, a full shell\nstring as script, or native file actions as workspace paths.",
+   "parameters": {
+    "$defs": {
+     "Proposal": {
+      "additionalProperties": false,
+      "description": "What the host sends. `command` = argument list; `shell` = a full shell string;\n`file_view` / `file_edit` / `file_create` = native editor actions on paths.",
+      "properties": {
+       "kind": {
+        "enum": [
+         "command",
+         "shell",
+         "file_view",
+         "file_edit",
+         "file_create"
+        ],
+        "title": "Kind",
+        "type": "string"
+       },
+       "argv": {
+        "items": {
+         "maxLength": 1024,
+         "minLength": 1,
+         "type": "string"
+        },
+        "maxItems": 64,
+        "title": "Argv",
+        "type": "array"
+       },
+       "script": {
+        "anyOf": [
+         {
+          "maxLength": 8000,
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "title": "Script"
+       },
+       "paths": {
+        "items": {
+         "maxLength": 1024,
+         "minLength": 1,
+         "type": "string"
+        },
+        "maxItems": 64,
+        "title": "Paths",
+        "type": "array"
+       },
+       "cwd": {
+        "anyOf": [
+         {
+          "maxLength": 1024,
+          "type": "string"
+         },
+         {
+          "type": "null"
+         }
+        ],
+        "default": null,
+        "title": "Cwd"
+       }
+      },
+      "required": [
+       "kind"
+      ],
+      "title": "Proposal",
+      "type": "object"
+     }
+    },
+    "properties": {
+     "proposal": {
+      "$ref": "#/$defs/Proposal"
+     }
+    },
+    "required": [
+     "proposal"
+    ],
+    "title": "review_actionArguments",
+    "type": "object"
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "approve_action",
+   "description": "Record that the person approved a reviewed action. In reversibility-first mode a snapshot is\ntaken first; keep the snapshot_id to undo.",
+   "parameters": {
+    "properties": {
+     "review_id": {
+      "title": "Review Id",
+      "type": "string"
+     },
+     "note": {
+      "default": "",
+      "title": "Note",
+      "type": "string"
+     }
+    },
+    "required": [
+     "review_id"
+    ],
+    "title": "approve_actionArguments",
+    "type": "object"
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "deny_action",
+   "description": "Record that the person denied a reviewed action. The host must not run it.",
+   "parameters": {
+    "properties": {
+     "review_id": {
+      "title": "Review Id",
+      "type": "string"
+     },
+     "note": {
+      "default": "",
+      "title": "Note",
+      "type": "string"
+     }
+    },
+    "required": [
+     "review_id"
+    ],
+    "title": "deny_actionArguments",
+    "type": "object"
+   }
+  }
+ },
+ {
+  "type": "function",
+  "function": {
+   "name": "undo_action",
+   "description": "Put back every file version saved in a snapshot (overwrites the current copies).",
+   "parameters": {
+    "properties": {
+     "snapshot_id": {
+      "title": "Snapshot Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "snapshot_id"
+    ],
+    "title": "undo_actionArguments",
+    "type": "object"
+   }
+  }
+ }
+]

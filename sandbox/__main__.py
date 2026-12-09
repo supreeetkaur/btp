@@ -100,8 +100,8 @@ def main(argv=None):
         p.error("give the command after --")
     guard = Guard(a.workspace, a.scope, limits=D.Limits(timeout_sec=getattr(a, "timeout", 60)))
     if a.cmd == "check":
-        review, risk = guard.review(argv)
-        print(json.dumps({"review": review, "risk": risk}, indent=2))
+        verdict, risk = guard.review(argv)
+        print(json.dumps({"review": verdict.model_dump(), "risk": risk}, indent=2))
         return 0
     try:
         res = guard.run(argv, approve=a.yes)

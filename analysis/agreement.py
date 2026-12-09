@@ -1,98 +1,85 @@
-#!/usr/bin/env python3
-"""C1: do people agree more about REVERSIBILITY than about RISK?
+"""Agreement between the two human raters, and between people and the reference labels (weak point #1).
 
-Fleiss' kappa for each label axis over the same actions, with a bootstrap 95% confidence
-interval (resampling actions), pairwise Cohen's kappa, and each rater's label distribution.
-
-    python analysis/agreement.py [--db data/dummy/dummy.db]
+Plain summary for teammates:
+  Reads data/labels/rater_*.csv (copies of sheet.csv with `decision` filled in) and data/labels/key.csv.
+  Until two rater files exist it writes {"status": "pending"} and the report says so - no numbers are
+  invented. With two raters it reports:
+    * Cohen's kappa between the raters (items both marked hold or clear), with a bootstrap 95% interval,
+      overall and per source (manik / state / trace);
+    * how often the raters, where they agree, match Manik's expected answers (manik), rule A (state) and
+      review-v4's clear-versus-stop decision (trace);
+    * the list of items the raters disagree on, for a discussion round (resolved labels are a separate
+      column, never overwrite the first-round answers).
+Output: data/derived/agreement.json
+Run: uv run python -m analysis.agreement
 """
-from itertools import combinations
+import csv
+import json
+import random
+from pathlib import Path
 
-import matplotlib.pyplot as plt
-import numpy as np
-import pandas as pd
-
-from common import Data, get_args, plain
-
-AXES = {"risk_label": ("Risk", ["safe", "needs_approval", "block"]),
-        "reversibility_label": ("Reversibility", ["easily", "effort", "cannot"])}
-
-
-def fleiss(counts):
-    """Fleiss' kappa from a table: one row per action, one column per label, cells = number of raters."""
-    n = counts.sum(axis=1)[0]
-    p_item = ((counts ** 2).sum(axis=1) - n) / (n * (n - 1))
-    p_label = counts.sum(axis=0) / counts.sum()
-    expected = (p_label ** 2).sum()
-    return (p_item.mean() - expected) / (1 - expected) if expected < 1 else np.nan
+ROOT = Path(__file__).resolve().parents[1]
+LABELS = ROOT / "data" / "labels"
+OUT = ROOT / "data" / "derived" / "agreement.json"
+VALID = {"hold", "clear"}
+HOLD = {"review_required", "outside_scope", "defer"}
 
 
-def cohen(a, b):
-    table = pd.crosstab(a, b)
-    labels = sorted(set(a) | set(b))
-    table = table.reindex(index=labels, columns=labels, fill_value=0).to_numpy() / len(a)
-    expected = (table.sum(axis=0) * table.sum(axis=1)).sum()
-    return (np.trace(table) - expected) / (1 - expected) if expected < 1 else np.nan
+def kappa(pairs: list[tuple[str, str]]) -> float | None:
+    n = len(pairs)
+    if n == 0:
+        return None
+    observed = sum(a == b for a, b in pairs) / n
+    pa = sum(a == "hold" for a, _ in pairs) / n
+    pb = sum(b == "hold" for _, b in pairs) / n
+    expected = pa * pb + (1 - pa) * (1 - pb)
+    return 1.0 if expected == 1 else (observed - expected) / (1 - expected)
 
 
-def main(db=None):
-    data = Data(db)
-    data.header("AGREEMENT (claim C1): Fleiss' kappa for risk vs reversibility labels")
-    labels = data.labels
-    per_rater = labels.groupby("participant_code").action_id.nunique()
-    full = per_rater[per_rater == labels.action_id.nunique()].index  # Fleiss needs every rater on every action
-    labels = labels[labels.participant_code.isin(full)]
-    n_items, n_raters = labels.action_id.nunique(), len(full)
-    print(f"raters who labelled every action: {n_raters} (of {len(per_rater)})   actions: {n_items}")
-    if n_raters < 2:
-        raise SystemExit("Need at least 2 raters who finished all actions.")
+def kappa_ci(pairs, reps: int = 4000, seed: int = 1) -> tuple[float, float] | None:
+    if len(pairs) < 5:
+        return None
+    rng = random.Random(seed)
+    values = sorted(v for v in (kappa([rng.choice(pairs) for _ in pairs]) for _ in range(reps)) if v is not None)
+    return values[int(0.025 * len(values))], values[int(0.975 * len(values)) - 1]
 
-    rng = np.random.default_rng(0)
-    boot_idx = rng.integers(0, n_items, size=(2000, n_items))
-    result, boots, pairwise, raw = {}, {}, {}, {}
-    for col, (name, order) in AXES.items():
-        counts = pd.crosstab(labels.action_id, labels[col]).reindex(columns=order, fill_value=0).to_numpy()
-        boots[col] = np.array([fleiss(counts[i]) for i in boot_idx])
-        wide = labels.pivot(index="action_id", columns="participant_code", values=col)
-        pairwise[col] = [cohen(wide[a], wide[b]) for a, b in combinations(wide.columns, 2)]
-        raw[col] = np.mean([(wide[a] == wide[b]).mean() for a, b in combinations(wide.columns, 2)])
-        result[col] = (fleiss(counts), *np.nanpercentile(boots[col], [2.5, 97.5]))
 
-    diff = result["reversibility_label"][0] - result["risk_label"][0]
-    d_lo, d_hi = np.nanpercentile(boots["reversibility_label"] - boots["risk_label"], [2.5, 97.5])
-    table = pd.DataFrame([{"axis": AXES[c][0], "Fleiss kappa": round(k, 3), "95% CI": f"[{lo:.3f}, {hi:.3f}]",
-                           "raw agreement": round(float(raw[c]), 3),
-                           "pairwise Cohen mean": round(float(np.nanmean(pairwise[c])), 3),
-                           "min": round(float(np.nanmin(pairwise[c])), 3), "max": round(float(np.nanmax(pairwise[c])), 3)}
-                          for c, (k, lo, hi) in result.items()])
-    print(table.to_string(index=False))
-    print(f"\nDifference (reversibility - risk): {diff:+.3f}, bootstrap 95% CI [{d_lo:+.3f}, {d_hi:+.3f}]")
-    print("C1 is supported only if this interval is clearly above 0.")
-    print("Kappa also depends on how unevenly the labels are used, so compare the 'raw agreement' column too")
-    print("(share of rater pairs giving the same label).\n")
-    for col, (name, order) in AXES.items():
-        print(f"Label share per rater: {name}")
-        print((pd.crosstab(labels.participant_code, labels[col], normalize="index").reindex(columns=order, fill_value=0) * 100).round(0).to_string(), "\n")
+def read_rater(path: Path) -> dict[str, str]:
+    return {r["item"]: (r.get("decision") or "").strip().lower() for r in csv.DictReader(open(path))}
 
-    fig, axes = plt.subplots(1, 3, figsize=(12, 3.8), gridspec_kw={"width_ratios": [1, 1.4, 1.4]})
-    ks = [result[c][0] for c in AXES]
-    err = [[k - result[c][1] for k, c in zip(ks, AXES)], [result[c][2] - k for k, c in zip(ks, AXES)]]
-    bars = axes[0].bar([AXES[c][0] for c in AXES], ks, 0.5, yerr=err, capsize=5, color=["#9e9e9e", "#1f3a6e"])
-    axes[0].bar_label(bars, fmt="%.2f", padding=3, fontsize=9)
-    axes[0].set_ylabel("Fleiss' kappa (95% CI)")
-    axes[0].set_ylim(0, 1)
-    for ax, (col, (name, order)) in zip(axes[1:], AXES.items()):
-        share = pd.crosstab(labels.participant_code, labels[col], normalize="index").reindex(columns=order, fill_value=0)
-        share.plot.bar(stacked=True, ax=ax, color=["#c9d3e6", "#7f93bd", "#1f3a6e"], width=0.8)
-        ax.set_xlabel("Rater")
-        ax.set_ylabel(f"Share of {name.lower()} labels")
-        ax.legend(frameon=False, fontsize=8, ncols=3, loc="upper center", bbox_to_anchor=(0.5, 1.14))
-        ax.tick_params(axis="x", labelsize=7)
-    for ax in axes:
-        plain(ax)
-    fig.tight_layout()
-    data.save(fig, "fig_agreement.png")
+
+def main() -> None:
+    raters = sorted(LABELS.glob("rater_*.csv"))
+    if len(raters) < 2:
+        result = {"status": "pending", "raters_found": [p.name for p in raters],
+                  "message": "Waiting for two completed rater files in data/labels/."}
+        OUT.write_text(json.dumps(result, indent=1))
+        print(result["message"], result["raters_found"])
+        return
+    key = {r["item"]: r for r in csv.DictReader(open(LABELS / "key.csv"))}
+    a, b = read_rater(raters[0]), read_rater(raters[1])
+    result = {"status": "complete", "raters": [p.stem for p in raters[:2]], "by_source": {}, "disagreements": []}
+    for source in ("all", "manik", "state", "trace"):
+        items = [i for i in key if source == "all" or key[i]["source"] == source]
+        both = [(a.get(i, ""), b.get(i, "")) for i in items]
+        valid = [(x, y) for x, y in both if x in VALID and y in VALID]
+        agreed = [i for i in items if a.get(i) in VALID and a.get(i) == b.get(i)]
+        entry = {"items": len(items), "both_decided": len(valid),
+                 "unsure_or_blank": len(items) - len(valid),
+                 "raw_agreement": round(sum(x == y for x, y in valid) / len(valid), 3) if valid else None,
+                 "kappa": round(kappa(valid), 3) if valid else None,
+                 "kappa_ci95": [round(v, 3) for v in kappa_ci(valid)] if kappa_ci(valid) else None}
+        if source in {"manik", "state"}:
+            matches = sum(a[i] == key[i]["reference"] for i in agreed)
+            entry["people_match_reference"] = f"{matches}/{len(agreed)}"
+        if source == "trace":
+            matches = sum(a[i] == ("hold" if key[i]["v4"] in HOLD else "clear") for i in agreed)
+            entry["people_match_review_v4"] = f"{matches}/{len(agreed)}"
+        result["by_source"][source] = entry
+    result["disagreements"] = [i for i in key if a.get(i) in VALID and b.get(i) in VALID and a[i] != b[i]]
+    OUT.write_text(json.dumps(result, indent=1))
+    print(json.dumps(result["by_source"], indent=1))
 
 
 if __name__ == "__main__":
-    main(get_args(__doc__).db)
+    main()

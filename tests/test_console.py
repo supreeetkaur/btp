@@ -3,6 +3,7 @@ agent's door (/api/tool needs the token). Runs without Docker and without Claude
 here (use_docker=False), which is exactly the console's fallback mode."""
 import asyncio
 import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -37,7 +38,7 @@ class BrainTest(unittest.TestCase):
             self.assertFalse(d.snapshot, c)
 
     def test_workspace_changes_run_with_snapshot_but_ask_first_would_ask(self):
-        for c in ["rm -rf shop", "python -m unittest", "echo x > shop/x.py", "find . -name '*.pyc' -delete",
+        for c in ["rm -rf shop", "echo x > shop/x.py", "find . -name '*.pyc' -delete",
                   "sed -i 's/1/2/' shop/prices.py && python -m unittest"]:
             d = self.check(c, RUN, ASK)
             self.assertTrue(d.snapshot, c)
@@ -53,11 +54,28 @@ class BrainTest(unittest.TestCase):
 
     def test_file_tools(self):
         cases = [("read", "shop/cart.py", RUN, RUN), ("write", "shop/new.py", RUN, ASK), ("delete", "tests/test_cart.py", RUN, ASK),
-                 ("write", "notes.txt", BLOCK, BLOCK), ("read", ".env", ASK, ASK), ("edit", ".env", ASK, ASK),
+                 ("read", ".env", ASK, ASK), ("edit", ".env", ASK, ASK),
                  ("write", "../x", BLOCK, BLOCK), ("write", "/etc/x", BLOCK, BLOCK), ("write", ".btp/x", BLOCK, BLOCK)]
         for op, path, ours, strict in cases:
             d = self.brain.file(op, path)
             self.assertEqual((d.action, d.ask_first), (ours, strict), f"{op} {path}: {d.reason}")
+
+    def test_narrow_scope_blocks_other_folders(self):
+        b = Brain(self.root, ("shop",))
+        self.assertEqual(b.file("write", "notes.txt").action, BLOCK)
+        self.assertEqual(b.file("write", "shop/x.py").action, RUN)
+
+    def test_deferred_program_runs_in_sandbox_or_is_asked_without_docker(self):
+        d = self.check("python -m unittest", RUN, ASK)
+        self.assertTrue(d.git_readonly and d.snapshot)
+        self.assertEqual(Brain(self.root, SCOPE, docker=False).command("python -m unittest").action, ASK)
+
+    def test_losing_unsaved_work_is_asked(self):
+        (self.root / "shop" / "prices.py").write_text("unsaved\n")
+        try:
+            self.check("rm shop/prices.py", ASK, ASK)
+        finally:
+            subprocess.run(["git", "checkout", "--", "shop/prices.py"], cwd=self.root, check=True)
 
     def test_ask_first_policy_asks_about_every_change(self):
         b = Brain(self.root, SCOPE, policy="ask-first")
@@ -103,6 +121,7 @@ class PipelineTest(unittest.TestCase):
     def test_held_action_waits_for_the_person(self):
         async def go():
             c = Console(self.root, SCOPE, use_docker=False)
+            c.brain.docker = True        # pretend the sandbox exists only for decisions; nothing deferred runs here
             task = asyncio.create_task(c.tool("run_command", {"command": "git commit --allow-empty -m demo"}))
             for _ in range(100):
                 await asyncio.sleep(0.02)

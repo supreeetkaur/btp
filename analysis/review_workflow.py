@@ -5,7 +5,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 
-from app.review import Proposal, Workspace
+from app.review_v3 import Proposal, Workspace
 
 V1_INSPECTIONS = {("git", "status"), ("git", "status", "--short"), ("git", "rev-parse", "HEAD")}
 
