@@ -11,6 +11,7 @@
 """
 import argparse
 import json
+import subprocess
 import sys
 
 from sandbox import docker as D
@@ -63,7 +64,17 @@ def main(argv=None):
     a = p.parse_args(argv)
 
     if a.cmd == "build":
-        D.build_image(base=a.base)
+        if not D.docker_available():
+            print("Docker is not installed or not running. Install Docker Desktop "
+                  "(https://www.docker.com/products/docker-desktop/), open it, wait until it says it is running, "
+                  "then try again.", file=sys.stderr)
+            return 3
+        try:
+            D.build_image(base=a.base)
+        except subprocess.CalledProcessError:
+            print("The build failed. If it stopped while installing git, try: "
+                  "python -m sandbox build --base python:3.12", file=sys.stderr)
+            return 1
         print(f"built {D.IMAGE}")
         return 0
     if a.cmd == "eval":

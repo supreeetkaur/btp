@@ -193,7 +193,7 @@ def run_one(mode, name, kind, argv, needs_net):
 
 def main(out_path="outputs/sandbox_eval.json"):
     if not D.docker_available():
-        print("Docker is not running: start Docker Desktop first.")
+        print("Docker is not installed or not running: install Docker Desktop, open it, then try again.")
         return 3
     if not D.image_exists():
         print("Building the sandbox image (once) ...")
