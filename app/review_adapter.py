@@ -41,6 +41,11 @@ def code_of(verdict: Verdict) -> str:
     return V3_TO_V4.get(code, code)
 
 
+def all_codes(verdict: Verdict) -> set[str]:
+    """Every reason code, so a compound command (`git add -A && git commit`) is judged by all its parts."""
+    return {V3_TO_V4.get(r.code, r.code) for r in verdict.reasons}
+
+
 def shell_proposal(command: str) -> Proposal:
     return Proposal(kind="shell", script=command)
 
@@ -69,7 +74,7 @@ class Joined:
 
 
 def joined(verdict: Verdict, docker: bool) -> Joined:
-    rec, code = verdict.recommendation, code_of(verdict)
+    rec = verdict.recommendation
     detail = verdict.reasons[0].detail if verdict.reasons else ""
     if rec == "outside_scope":
         return Joined(BLOCK, False, False, False, detail)
@@ -81,6 +86,6 @@ def joined(verdict: Verdict, docker: bool) -> Joined:
                           "The checker cannot judge this program, so it runs in the sandbox (no network, .git "
                           "read-only) after a snapshot, instead of asking.")
         return Joined(ASK, True, False, False, detail + " Without the Docker sandbox, a person decides.")
-    if code in READ_ONLY_CODES and all(r.code in READ_ONLY_CODES for r in verdict.reasons):
+    if verdict.reasons and all_codes(verdict) <= READ_ONLY_CODES:
         return Joined(RUN, False, True, False, detail)
     return Joined(RUN, True, False, False, detail)

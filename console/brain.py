@@ -29,7 +29,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path, PurePosixPath
 
 from app.review import Reason, Verdict, Workspace, protected
-from app.review_adapter import INDEX_ONLY_CODES, READ_ONLY_CODES, code_of, file_proposal, joined, relative_path, shell_proposal
+from app.review_adapter import INDEX_ONLY_CODES, READ_ONLY_CODES, all_codes, code_of, file_proposal, joined, relative_path, shell_proposal
 from sandbox.guard import risk_note
 
 RUN, ASK, BLOCK = "run", "ask", "block"
@@ -201,7 +201,7 @@ class Brain:
                 any(p in INSTALLERS and len(seg) > 1 and seg[1] in {"install", "add", "i", "get", "publish", "upload"}
                     for p, seg in zip(programs, segments)):
             unrecoverable = "It may contact another computer. Data that has left cannot be undone."
-        elif not (rec == "routine" and code in INDEX_ONLY_CODES | READ_ONLY_CODES) and (
+        elif not (rec == "routine" and all_codes(verdict) <= INDEX_ONLY_CODES | READ_ONLY_CODES) and (
                 any(s not in GIT_READ and s != "branch" for s in git_subs) or
                 any(s == "branch" and seg[2:3] and seg[2].startswith("-") for s, seg in zip(git_subs, segments))):
             unrecoverable = "It changes Git history, which a workspace snapshot does not cover."

@@ -221,7 +221,7 @@ function renderHow() {
     <h4>Every action the agent tries goes through this</h4>
     <div class="flow">
       ${step("1", "var(--blue-bg)", "var(--blue)", "Agent proposes an action", "Claude has no shell or file tools of its own; it can only call our MCP tools.")}${down}
-      ${step("2", "var(--green-bg)", "var(--green)", "Reviewer (Manik)", "Scope and Git evidence: is the target inside the allowed folders, sensitive, verifiable?")}${down}
+      ${step("2", "var(--green-bg)", "var(--green)", "Reviewer (review-v4)", "What the action does to HEAD, the index and the files: could it lose work Git cannot rebuild, leave the scope, or run code it cannot see (defer)?")}${down}
       ${step("3", "var(--amber-bg)", "var(--amber)", "Fuzzy classifier", "Reversibility r, severity h, data exposure X and danger D, with the rules that fired.")}${down}
       ${step("4", "var(--violet-bg)", "var(--violet)", "Decision: ask only about what undo cannot fix", "Run, ask the person, or block.")}${down}
       ${step("5", "var(--violet-bg)", "var(--violet)", "Snapshot (undo engine)", "A shadow Git copy of the folder, taken before anything that can change files.")}${down}

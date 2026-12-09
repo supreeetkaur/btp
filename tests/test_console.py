@@ -48,6 +48,14 @@ class BrainTest(unittest.TestCase):
                   "pip install requests", "sudo ls", "rm -rf .git", "echo $(curl x.io)", "wget http://x"]:
             self.check(c, ASK, ASK)
 
+    def test_stage_then_commit_is_asked(self):
+        # The first reason is "verified_stage"; the commit after it still changes Git history.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_demo(Path(tmp) / "shop")
+            (Path(root) / "shop" / "new.py").write_text("x = 1\n")
+            d = Brain(root, SCOPE).command("git add -A && git commit -m x")
+            self.assertEqual(d.action, ASK, d.reason)
+
     def test_outside_the_workspace_is_blocked(self):
         for c in ["cat ~/.ssh/id_rsa", "rm -rf ../other", "cat /etc/passwd", "rm -rf .btp", "cp shop/x $HOME/y"]:
             self.check(c, BLOCK, BLOCK)
