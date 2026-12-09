@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Oversight Console · Ask Less, Undo More</title>
+<link rel="stylesheet" href="/static/console.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 32 32" width="30" height="30"><path d="M16 3 4 8v8c0 7 5 11.5 12 13 7-1.5 12-6 12-13V8z" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M11 16.5a5 5 0 1 0 1.6-3.7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M10.5 10.5v3.6h3.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </div>
+    <div>
+      <div class="title">Oversight Console</div>
+      <div class="subtitle">Ask less, undo more · reversibility-first oversight for AI agents</div>
+    </div>
+  </div>
+  <div class="policy" role="group" aria-label="Oversight policy">
+    <button data-policy="undo-first" class="seg">Undo-first <small>ours</small></button>
+    <button data-policy="ask-first" class="seg">Ask-first <small>baseline</small></button>
+  </div>
+  <div class="status">
+    <span id="sandbox" class="pill">checking sandbox…</span>
+    <span id="workspace" class="pill muted"></span>
+    <button id="reset" class="ghost" title="Put the demo workspace back to its first version">Reset demo</button>
+  </div>
+</header>
+
+<section class="kpis" id="kpis"></section>
+
+<main class="grid">
+  <section class="panel chat">
+    <div class="panel-head">
+      <h2>Agent</h2>
+      <div class="agent-pick">
+        <select id="agent" aria-label="Agent">
+          <option value="claude">Claude Code (live AI)</option>
+          <option value="scripted">Scripted agent (offline)</option>
+        </select>
+        <button id="newchat" class="ghost small" title="Start a new conversation with the agent">New chat</button>
+      </div>
+    </div>
+    <div id="messages" class="messages"></div>
+    <div class="suggest" id="suggest"></div>
+    <form id="prompt-form" class="prompt">
+      <textarea id="prompt" rows="2" placeholder="Ask the agent to do anything in the project…"></textarea>
+      <div class="prompt-actions">
+        <button type="button" id="stop" class="ghost small" disabled>Stop</button>
+        <button type="submit" id="send" class="primary">Send</button>
+      </div>
+    </form>
+  </section>
+
+  <section class="panel timeline-panel">
+    <div class="panel-head">
+      <h2>What the agent did</h2>
+      <div class="legend">
+        <span><i class="dot ok"></i>ran, undoable</span>
+        <span><i class="dot read"></i>read only</span>
+        <span><i class="dot ask"></i>asked you</span>
+        <span><i class="dot block"></i>blocked</span>
+        <span><i class="dot undone"></i>undone</span>
+      </div>
+    </div>
+    <div id="timeline" class="timeline"></div>
+  </section>
+
+  <section class="panel inspector">
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="how">How it decides</button>
+      <button class="tab" data-tab="files">Workspace</button>
+      <button class="tab" data-tab="view">Viewer</button>
+    </div>
+    <div class="tabpane active" id="tab-how"></div>
+    <div class="tabpane" id="tab-files"><div id="files" class="files"></div></div>
+    <div class="tabpane" id="tab-view"><div id="viewer-title" class="viewer-title">Pick a diff or a file.</div><pre id="viewer" class="viewer"></pre></div>
+  </section>
+</main>
+
+<div id="modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+  <div class="modal-card">
+    <div class="modal-kicker">The agent is waiting for you</div>
+    <h3 id="modal-title">Approve this action?</h3>
+    <pre id="modal-cmd" class="cmd"></pre>
+    <p id="modal-reason" class="modal-reason"></p>
+    <div id="modal-checks" class="checks"></div>
+    <div class="modal-actions">
+      <button id="deny" class="danger">Deny</button>
+      <button id="approve" class="warn">Approve once</button>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast hidden"></div>
+<script src="/static/console.js"></script>
+</body>
+</html>

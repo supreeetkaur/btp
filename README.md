@@ -57,6 +57,15 @@ uv run --locked python -m sandbox run --workspace "$PWD" --scope app -- git stat
 uv run --locked python -m sandbox eval                                      # security evaluation
 ```
 
+### Oversight Console (live demo)
+
+The console puts everything together in one web page. A real AI agent (Claude Code) takes any prompt, but its own tools are switched off: it can only act through our MCP tools. Every action goes through the reviewer, the fuzzy classifier and the decision rule *ask only about what undo cannot fix*. Changes to workspace files run at once after a snapshot, commands run in the Docker sandbox, and each step has an Undo button with a verified restore. The page counts the questions asked and how many the ask-first baseline would have asked. An offline scripted agent is available when there is no internet. See the [console guide](docs/OVERSIGHT_CONSOLE.md).
+
+```sh
+uv sync --extra mcp
+uv run --locked --extra mcp python -m console --fresh                        # then open http://127.0.0.1:8003
+```
+
 The [review-evidence protocol](docs/REVIEW_EVIDENCE_PROTOCOL.md) explains the comparison, the data limits, and how to analyze a later participant study. The following sections describe the original approval-frequency replay.
 
 ## Run it (one command)

@@ -78,12 +78,13 @@ def _user():
 
 
 class DockerSandbox:
-    def __init__(self, workspace, image=IMAGE, limits=None):
+    def __init__(self, workspace, image=IMAGE, limits=None, env=None):
         self.root = Path(workspace).expanduser().resolve()
         if not self.root.is_dir():
             raise ValueError(f"not a folder: {self.root}")
         self.image = image
         self.limits = limits or Limits()
+        self.env = dict(env or {})        # extra, non-secret variables for the container (e.g. a Git identity)
 
     def check(self):
         if not docker_available():
@@ -101,6 +102,7 @@ class DockerSandbox:
                 "--cpus", lim.cpus, "--user", _user(),
                 *(["--add-host", "host.docker.internal:host-gateway"] if lim.host_gateway else []),
                 "--workdir", "/work", "--env", "HOME=/tmp",
+                *[x for k, v in self.env.items() for x in ("--env", f"{k}={v}")],
                 "--mount", f"type=bind,src={self.root},dst=/work"]
         for rel in (".btp", ".git/hooks", ".git/config"):     # protected paths: visible, not writable
             if (self.root / rel).exists():

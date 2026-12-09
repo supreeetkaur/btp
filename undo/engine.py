@@ -141,12 +141,22 @@ class UndoEngine:
         except UndoError:
             raise UndoError(f"no snapshot {snap_id}") from None
 
-    def diff(self, snap_id):
-        """Files that changed since the snapshot (A added, M modified, D deleted)."""
+    def diff(self, snap_id, tree=None):
+        """Files that changed since the snapshot (A added, M modified, D deleted), up to now or to `tree`."""
         commit = self._resolve(snap_id)
-        now = self._stage_all()
+        now = tree or self._stage_all()
         rows = self._git("diff-tree", "-r", "--name-status", "-z", commit + "^{tree}", now).split("\0")
         return [(rows[k], rows[k + 1]) for k in range(0, len(rows) - 1, 2) if rows[k]]
+
+    def tree_now(self):
+        """Hash of the folder as it is now (nothing is kept under a name; used for 'after' states)."""
+        return self._stage_all()
+
+    def patch(self, snap_id, tree=None, limit=200_000):
+        """Unified diff from the snapshot to `tree` (default: the folder now)."""
+        commit = self._resolve(snap_id)
+        text = self._git("diff", "--no-color", "--no-ext-diff", "-M", commit + "^{tree}", tree or self._stage_all())
+        return text[:limit]
 
     def undo(self, snap_id):
         commit = self._resolve(snap_id)
