@@ -415,129 +415,126 @@ doc.sections[0].footer.is_linked_to_previous = False
 
 # ================================================================= ABSTRACT
 h1("Abstract")
-para("Coding agents built on large language models (LLMs) can now edit files, run shell commands and push "
-     "code on a developer's machine. The usual safeguard is to stop and ask the user before an action. People "
-     "who see many of these prompts soon start approving them without reading, so the safeguard gets weaker "
-     "the more it is used. In this project we test a different rule for deciding when to interrupt the user: "
-     "ask only when an action cannot be undone. Everything else runs after a snapshot is taken, is written to "
-     "a log, and can be undone later.")
-para("We built a working system around this rule. When the agent proposes an action, a reviewer first checks "
-     "the real Git state of the project and answers routine, review required or outside scope. A fuzzy-logic "
-     "classifier then scores how reversible the action is, how far its effects reach, and whether data would "
-     "leave the machine, and explains its score in plain words. Before anything that can change files, an undo "
-     "engine takes a snapshot in a hidden Git repository. The command then runs inside a Docker container with "
-     "no network and a read-only system. We also built a local website for a two-phase user study, a corpus of "
-     "127 agent actions, and a command-line tool and MCP server that coding agents can call.")
-para("On the 127 actions, the fuzzy classifier gave the same reversibility label as ours for 86.6% of them and "
-     "asked about all 28 that cannot be undone. On a recorded real Claude Code session, asking about every action "
-     "would have interrupted the user 27 times; our rule interrupted once. On 16 held-out pairs of review cases, "
-     "the context-aware reviewer held all 16 cases that should be held, where a classifier that reads only the "
-     "command text held none. In a security test where a simulated user approved every command, all 10 attacks "
-     "that ran directly on the machine caused harm and none caused harm inside the sandbox. The user study has "
-     "been designed and tested end to end, and will be run with participants in the next semester.")
+para("AI coding agents can now edit files, run shell commands and push code on a developer's machine. To keep "
+     "them in check, most agents stop and ask the user before acting. The trouble is that people get used to "
+     "these prompts very quickly. After a while they approve without reading, and the prompt stops protecting "
+     "anyone. Our project tries a different rule: the agent should interrupt the user only when an action "
+     "cannot be undone. Anything that can be undone simply runs, after a snapshot is taken, and shows up in a "
+     "log where the user can reverse it.")
+para("We built a working system around this rule. When the agent proposes an action, a reviewer looks at the "
+     "real Git state of the project and calls it routine, review required or outside scope. A fuzzy-logic "
+     "classifier then estimates how reversible the action is, how much it could affect and whether any data "
+     "would leave the machine, and it says why in plain words. If the action can change files, an undo engine "
+     "first saves a snapshot in a hidden Git repository. The command itself runs inside a Docker container that "
+     "has no network and a read-only system. Alongside this we made a local website for a two-phase user study, "
+     "a set of 127 agent actions, and a command-line tool and MCP server that agents can call.")
+para("Our fuzzy classifier agreed with our own labels on 86.6% of the 127 actions, and it asked about every one "
+     "of the 28 actions that cannot be undone. In a real Claude Code session we recorded, asking before every "
+     "action would have meant 27 interruptions; with our rule there was one. On 16 held-out pairs of review "
+     "cases, the reviewer held all 16 cases it should have held, while a classifier that only reads the command "
+     "text held none of them. We also attacked the system with a simulated user who approves everything: all 10 "
+     "attacks did damage when run directly on the machine, and none did inside the sandbox. The user study is "
+     "ready and has been tested end to end; we will run it with participants next semester.")
 para("*Keywords: AI agents, human oversight, permission prompts, habituation, reversibility, fuzzy logic, undo, sandboxing*")
 page_break()
 
 # ================================================================= 1 INTRODUCTION
 h1("1. Introduction")
-para("Until recently most people used LLMs as chat assistants. You typed a question and read the reply, and "
-     "nothing happened on your computer unless you copied something yourself. AI agents work differently. They "
-     "take a goal, break it into steps and carry the steps out with tools. A coding agent reads the project, "
-     "changes files, installs packages, runs the tests and pushes the result. Since the agent acts on its own, a "
-     "wrong step has a real effect. It can delete a folder, overwrite a teammate's work or send a secret key to "
-     "a public server.")
-para("The common way to keep this under control is a permission prompt. Before an action, the agent shows "
-     "the command and waits for the user to press Allow or Deny. A recent survey of agent permission systems "
-     "found that commercial agents mostly rely on frequent confirmations of this kind, and that the main "
-     "alternative on offer is a second AI model that reviews actions in the background {michael26}. In a single "
-     "coding task the user can easily see dozens of prompts, and most of them are for harmless things such as "
-     "listing a folder or running the tests.")
-para("Usable security research has shown many times that people stop paying attention to warnings they see "
-     "again and again {sunshine09, bohme10, vance18}. A prompt that looks the same as the last twenty gets the "
-     "same quick click, even when it is the one that drops the production database. More prompts therefore do not "
-     "automatically mean more safety. Past a point they make things worse, because the one prompt that matters "
-     "is lost among the ones that do not.")
-para("Our approach changes the question the system asks. Instead of “is this action risky?” we ask "
-     "“can this action be undone?”. If it can, the system takes a snapshot, runs it inside a sandbox and "
-     "records it, and the user can reverse it later. Only actions that really cannot be taken back, such as "
-     "sending data to another machine, a force push to a shared branch or a deployment, stop and wait for the "
-     "user. A reviewer that looks at the real state of the project, and an evidence panel that shows the user why "
-     "the system decided what it did, make the decision easier to trust and to check.")
-para("Section 2 gives the motivation and Section 3 the literature, ending with why we chose our base paper. "
-     "Sections 4 and 5 state the problem and objectives. Section 6 explains step by step how the system decides "
-     "what to do with an action. Section 7 describes the implementation and how to run it. Section 8 gives the "
-     "results and Section 9 concludes with the plan for Project-II.")
+para("For most people, an LLM was until recently just a chat window. You asked something, read the answer, and "
+     "nothing changed on your computer unless you copied it over yourself. Agents are different. You give them "
+     "a goal and they work towards it on their own, using tools along the way. A coding agent will read your "
+     "project, edit files, install packages, run the tests and push the result. That is useful, but it also "
+     "means a bad step actually happens: a folder gets deleted, a teammate's changes get overwritten, or an API "
+     "key ends up on a public server.")
+para("Right now the main safety net is the permission prompt. The agent shows what it wants to run and waits "
+     "for Allow or Deny. Michael and Roesner {michael26} surveyed agent permission systems and found that "
+     "commercial agents lean heavily on these confirmations; the main alternative they offer is a second AI "
+     "model that checks actions quietly in the background. In one ordinary coding task a user can face dozens of "
+     "prompts, and most are for things like listing a folder or running tests.")
+para("Security researchers have known for a long time that people tune out warnings they see over and over "
+     "{sunshine09, bohme10, vance18}. If a prompt looks exactly like the twenty before it, it gets the same quick "
+     "click, even if this one happens to drop the production database. So adding prompts does not automatically "
+     "add safety. After some point it does the opposite, because the one prompt that matters is buried among the "
+     "ones that don't.")
+para("We wanted to change the question the system asks. Most systems ask “is this risky?”. We ask “can "
+     "this be undone?”. If yes, the system takes a snapshot, runs the action inside a sandbox and records it, "
+     "and the user can roll it back later. Only actions with no way back, like sending data to another machine, "
+     "force-pushing to a shared branch or deploying, stop and wait. We also wanted the user to see why the system "
+     "decided what it did, so the reviewer looks at the actual project state and can show its evidence.")
+para("The rest of the report is laid out as follows. Section 2 covers the motivation and Section 3 the papers "
+     "we read, including why we picked our base paper. Sections 4 and 5 give the problem statement and "
+     "objectives. Section 6 walks through how the system handles one action, step by step, and Section 7 covers "
+     "the implementation and how to run it. Results are in Section 8, and Section 9 wraps up with our plan for "
+     "Project-II.")
 
 # ================================================================= 2 MOTIVATION
 h1("2. Motivation")
-para("“Ask before every action” has been tried in other parts of computing, and the results are not "
-     "encouraging. Vance et al. {vance18} measured habituation to security warnings with fMRI and eye tracking "
-     "over a five-day work week. Attention to repeated warnings dropped over time and only partly came back "
-     "between days. In a three-week field study on app permission warnings, people followed the normal warnings "
-     "less and less, while warnings whose appearance kept changing held up much better. A later study by the "
-     "same group {vance19} found that getting used to everyday notifications also carried over to rare security "
-     "warnings that looked similar to them.")
-para("The same pattern shows up in medicine. Ancker et al. {ancker17} looked at a clinical decision support "
-     "system used by 112 primary care clinicians. The chance that a clinician accepted a reminder fell by 30% "
-     "for each extra reminder per patient visit. On smartphones, Felt et al. {felt12b} found that only 17% of "
-     "the people they observed paid attention to permissions while installing an Android app.")
-para("We saw this ourselves while working on the project. We recorded one of our own Claude Code sessions "
-     "and found 27 tool calls in it. Almost all of them were reads, edits and test runs. With a "
-     "confirm-everything policy, every one of them would have been a prompt. After the first few, the honest "
-     "response is to stop reading and click Approve.")
-para("There is also a design argument. Shneiderman {shneiderman22} argues that a system can have high "
-     "automation and high human control at the same time, and that we should not treat the two as a trade-off. "
-     "Parasuraman et al. {parasuraman00} describe levels of automation and suggest that the right level depends "
-     "on what happens if the automation is wrong. Undo is a practical way to get both. The agent works without "
-     "interruption, but the person can still see every step and reverse it. The person is only stopped when "
-     "there is no way back.")
+para("Asking before every action is not a new idea, and where it has been tried, it has not gone well. Vance "
+     "et al. {vance18} used fMRI and eye tracking to watch people's response to security warnings across a "
+     "five-day work week. Attention dropped as the week went on and only partly recovered overnight. In their "
+     "three-week field study of app permission warnings, people followed the usual warnings less and less, but "
+     "warnings that kept changing their look held up much better. A follow-up {vance19} showed that getting used "
+     "to everyday notifications even spilled over to rare security warnings that looked similar.")
+para("Medicine has the same problem. Ancker et al. {ancker17} studied a clinical decision support system used "
+     "by 112 primary care clinicians, and found that each extra reminder per patient visit cut the chance of a "
+     "reminder being accepted by 30%. With phones, Felt et al. {felt12b} saw that only 17% of the people they "
+     "watched paid any attention to permissions while installing an Android app.")
+para("We ran into this ourselves. When we went through one of our own recorded Claude Code sessions, it had 27 "
+     "tool calls, and nearly all of them were reads, edits and test runs. Under a confirm-everything policy that "
+     "is 27 prompts. Honestly, after the first few, anyone would just keep clicking Approve.")
+para("There is a design argument too. Shneiderman {shneiderman22} argues that we don't have to trade "
+     "automation against human control; a good system can have a lot of both. Parasuraman et al. "
+     "{parasuraman00} describe levels of automation and say the right level depends on what happens when the "
+     "automation gets it wrong. Undo gives us a practical way to have both. The agent keeps working without "
+     "interruptions, the person can still see and reverse every step, and they are only stopped when there is "
+     "no way back.")
 
 # ================================================================= 3 LITERATURE
 h1("3. Literature Survey")
-para("We read papers from four areas before settling on our approach: warnings and habituation, permission "
-     "systems, safety of LLM agents, and methods for deciding when to involve a human. The last part of this "
-     "section explains why we finally chose Narayanan and Feigh {narayanan26} as our base paper. Table 2 at the "
-     "end of the section summarises the main papers.")
+para("Before deciding on our approach we read across four areas: warnings and habituation, permission systems, "
+     "safety of LLM agents, and work on when a human should be brought in. At the end of the section we explain "
+     "why we chose Narayanan and Feigh {narayanan26} as our base paper. Table 2 gives a summary of the main "
+     "papers.")
 h2("3.1 Warnings and habituation")
-para("Sunshine et al. {sunshine09} studied browser SSL warnings and found that many users clicked through them. "
-     "Better wording helped, but many users still ignored the redesigned warnings. Böhme and Köpsell "
-     "{bohme10} ran a field experiment on consent dialogs and showed that the habit of clicking through licence "
-     "agreements carried over to other dialogs that looked like them. Together with the studies of Vance et al. "
-     "{vance18, vance19} and Ancker et al. {ancker17} from Section 2, the lesson is that fewer and more "
-     "distinctive prompts work better than more prompts.")
+para("Sunshine et al. {sunshine09} looked at browser SSL warnings and found that many users simply clicked "
+     "through. Rewording the warnings helped somewhat, but plenty of people still ignored them. Böhme and "
+     "Köpsell {bohme10} ran a field experiment with consent dialogs and showed that people who were used to "
+     "clicking through licence agreements did the same with other dialogs that looked alike. Put next to the "
+     "work of Vance et al. {vance18, vance19} and Ancker et al. {ancker17}, the message is fairly consistent: "
+     "fewer prompts, and prompts that stand out, work better than more of them.")
 h2("3.2 Permission systems")
-para("Felt et al. {felt12} proposed a decision process for choosing how a smartphone should ask for a "
-     "permission. It compares four mechanisms, from least to most user attention: automatic grant, trusted UI, "
-     "a runtime dialog and an install-time warning. The first question in their process is whether the action "
-     "can be undone with little effort. Applied to 83 smartphone permissions, 55% could be granted automatically "
-     "and only 16% needed a runtime dialog. The paper works on a fixed list of phone permissions and has no user "
-     "study. Thompson et al. {thompson13} studied audit mechanisms for mobile permissions, on the idea that it is "
-     "sometimes better to let an action happen and let the user find out and respond later. In reinforcement "
-     "learning, Grinsztajn et al. {grinsztajn21} showed that an agent can learn which of its actions are "
-     "irreversible and avoid them, but without a human in the loop.")
+para("Felt et al. {felt12} proposed a way for smartphones to decide how to ask for each permission. They "
+     "compare four options, from the one needing least attention to the one needing most: grant it "
+     "automatically, use trusted UI, show a runtime dialog, or warn at install time. Their very first question "
+     "is whether the action can be undone easily. Across 83 smartphone permissions, 55% could be granted "
+     "automatically and only 16% needed a runtime dialog. It is a fixed list of phone permissions, though, and "
+     "there is no user study. Thompson et al. {thompson13} looked at audit mechanisms for mobile permissions, "
+     "starting from the idea that it is sometimes better to let something happen and let the user notice and "
+     "react afterwards. From reinforcement learning, Grinsztajn et al. {grinsztajn21} showed an agent can learn "
+     "which actions are irreversible and steer clear of them, but no human is involved.")
 h2("3.3 Safety of LLM agents")
-para("Ruan et al. {ruan24} built ToolEmu, where one language model plays the part of the tools so that agents "
-     "can be tested without real systems. Across 144 test cases, even the safest agent they tested failed 23.9% "
-     "of the time. ToolEmu finds risky actions but does not decide when a human should be asked. GoEX by Patil "
-     "et al. {patil24} argues for checking an LLM's action after it runs rather than before, and for undo and "
-     "“damage confinement” to make that safe. It is a design paper without a user study. Michael and Roesner "
-     "{michael26} surveyed 21 proposals for agent permission systems and five commercial agents, and found that "
-     "users are usually left choosing between approving constantly and trusting an AI reviewer they cannot see "
-     "into. Chen et al. {chen26} compared four oversight strategies for computer-use agents with 48 participants. "
-     "Their gate is based on risk, not on whether an action can be undone.")
+para("Ruan et al. {ruan24} made ToolEmu, where a language model pretends to be the tools so that agents can be "
+     "tested without touching real systems. Over 144 test cases, even their safest agent failed 23.9% of the "
+     "time. ToolEmu is good at finding risky actions, but it doesn't decide when to ask a human. Patil et al. "
+     "{patil24} proposed GoEX, which checks an LLM's action after it runs instead of before, and relies on undo "
+     "and “damage confinement” to keep that safe. It is a design paper with no user study. Michael and "
+     "Roesner {michael26} reviewed 21 proposals for agent permissions plus five commercial agents. Users, they "
+     "found, are usually stuck choosing between approving all the time and trusting an AI reviewer they can't "
+     "see into. Chen et al. {chen26} compared four oversight strategies for computer-use agents with 48 people; "
+     "their gate is based on risk rather than on whether an action can be undone.")
 h2("3.4 Deciding when to involve a human")
-para("“Learning to defer” methods train a model to pass a decision to a human expert when the human is more "
-     "likely to be right {mozannar20}. Alves et al. {alves24} added limits on how much work each human can take, "
-     "and Zhang et al. {zhang26} modelled human accuracy as falling with workload, using simulated humans. Ren et "
-     "al. {ren23} used conformal prediction so that a robot asks for help only when it is uncertain. Buçinca et "
-     "al. {bucinca21} showed that making people actively engage with a decision reduces over-reliance on an AI "
-     "recommendation. These works decide when to ask based on who is likely to be right, and most use simulated "
-     "humans.")
+para("In machine learning, “learning to defer” trains a model to hand a decision to a human expert when the "
+     "human is more likely to be right {mozannar20}. Alves et al. {alves24} added a cap on how much work each "
+     "human can take on, and Zhang et al. {zhang26} modelled human accuracy dropping with workload, though with "
+     "simulated humans. Ren et al. {ren23} used conformal prediction so a robot only asks for help when it is "
+     "unsure. Buçinca et al. {bucinca21} found that making people actively engage with a decision reduces "
+     "over-reliance on an AI's recommendation. All of these decide when to ask based on who is likely to be "
+     "right, and most of them test on simulated people.")
 
 h2("3.5 Choice of base paper")
-para("After reading the papers above, we chose “Designing for Oversight” by Narayanan and Feigh "
-     "{narayanan26} as our base paper. It is published in a journal indexed by Clarivate in the Web of Science Core Collection. Its details "
-     "are given in the box below.", keep=True)
+para("After going through these papers, we picked “Designing for Oversight” by Narayanan and Feigh "
+     "{narayanan26} as our base paper. It is published in a journal indexed by Clarivate in the Web of Science "
+     "Core Collection; the details are in the box below.", keep=True)
 
 # ---- highlighted journal box
 box = doc.add_table(rows=1, cols=1)
@@ -580,18 +577,18 @@ for cp in [bp] + [c_.paragraphs[0] for r_ in inner.rows for c_ in r_.cells]:
     cp.paragraph_format.keep_with_next = True
 doc.add_paragraph().paragraph_format.space_after = Pt(0)
 
-para("We chose this paper for a clear reason. The papers above answer two questions well: frequent prompts do not work, and a system can decide when "
-     "to ask from risk or confidence. They say very little about a third question that turned out to be central "
-     "for us: when the system does ask, what should the person be shown so that they can actually judge the "
-     "action? Our reviewer gives a recommendation together with evidence, such as what the action would change, "
-     "the Git state of the files and whether the change can be recovered. We needed a way to test whether that "
-     "evidence helps a person catch a wrong recommendation, or only adds more to read.")
-para("Narayanan and Feigh study how the level of detail, or abstraction, of the information given to a human "
-     "supervisor affects how well that person can oversee an autonomous system. We carry the same comparison over "
-     "to coding agents: one group of reviewers sees only the recommendation, and the other can also open an "
-     "evidence panel. The other papers in this section are used as background for the design of the prompts, "
-     "the undo option and the study.")
-para("Several of the other works we read also appear in journals indexed by Clarivate. They are listed in "
+para("Why this paper? The work above is clear on two things: frequent prompts don't work, and a system can "
+     "decide when to ask using risk or confidence. What it mostly skips is a question that became central for "
+     "us. When the system does ask, what should the person actually be shown so they can judge the action? Our "
+     "reviewer gives a recommendation along with evidence: what the action would change, the Git state of the "
+     "files, and whether the change can be recovered. We needed some way to check whether that evidence really "
+     "helps someone catch a wrong recommendation, or just gives them more to read.")
+para("Narayanan and Feigh look at exactly this kind of question. They study how the level of detail (or "
+     "abstraction) in the information given to a human supervisor affects how well that person can oversee an "
+     "autonomous system. We bring the same comparison to coding agents: one group of reviewers sees only the "
+     "recommendation, and the other can also open an evidence panel. The other papers in this section serve as "
+     "background for how we designed the prompts, the undo option and the study.")
+para("A few of the other papers we read were also published in Clarivate-indexed journals. These are listed in "
      "Table 1.", keep=True)
 table(["Work", "Journal", "ISSN", "Web of Science index"], [
     ["Narayanan and Feigh {narayanan26}", "Int. J. Human–Computer Interaction", "1044-7318", "SCIE, SSCI"],
@@ -611,31 +608,30 @@ table(["Ref.", "Work", "What it does", "Gap for our problem"], [
     ["{chen26}", "Chen et al. (2026)", "User study (48 people) of four oversight strategies", "Gates on risk, not reversibility"],
     ["{alves24}, {zhang26}", "Alves (2024), Zhang (2026)", "When to defer to a human, with workload limits", "Simulated humans; no reversibility"],
 ], [1.7, 3.3, 5.5, 5.0], title="Table 2: Summary of the main literature", size=10, keep=False)
-para("The individual pieces of our idea exist in separate papers. We did not find any work that uses "
-     "reversibility to decide when a coding agent should interrupt a person, checks the real state of the "
-     "project, puts an undo system and a sandbox behind the decision, and tests what the person should be shown.")
+para("Each piece of our idea shows up somewhere in these papers, but separately. We found no work that uses "
+     "reversibility to decide when a coding agent should interrupt someone, backs that with undo and a sandbox, "
+     "and tests what the person should be shown.")
 
 # ================================================================= 4 PROBLEM
 h1("4. Problem Statement")
-para("An AI agent working on a task proposes a sequence of actions. For each one the system has to choose "
-     "between running it, holding it until the user agrees, or refusing it. Today the choice is usually made by "
-     "asking every time, which causes habituation, or by judging how risky the action looks, which is subjective "
-     "and still produces many prompts.")
-para("The problem we address is: **how can a coding agent decide when a human really needs to be asked, so that "
+para("An agent proposes one action after another, and for each one the system must run it, hold it for the "
+     "user, or refuse it. Today that is usually settled by asking every time, which leads to habituation, or by "
+     "guessing how risky the action looks, which is subjective and still means a lot of prompts.")
+para("Our problem, then, is: **how can a coding agent decide when a human really needs to be asked, so that "
      "prompts are rare and meaningful, irreversible actions never run without approval, and everything that runs "
-     "automatically can still be seen and undone?** It breaks down into five questions:", keep=True)
+     "automatically can still be seen and undone?** We split this into five smaller questions:", keep=True)
 bullets([
-    "How do we decide how reversible an action is, when agent actions are open-ended text and not a fixed list?",
-    "The same command can be safe in one project and destructive in another. How do we use the real state of "
-    "the workspace in the decision?",
-    "How do we make undo dependable, and how do we limit the damage of an action that should not have run?",
+    "Agent actions are open-ended text, not a fixed list. How do we tell how reversible one is?",
+    "A command that is harmless in one project can be destructive in another. How do we bring the real state "
+    "of the workspace into the decision?",
+    "How do we make undo reliable, and how do we limit the damage if something runs that shouldn't have?",
     "Do people agree more on “can this be undone?” than on “is this risky?”?",
-    "Does asking less often, and showing evidence when we do ask, help people catch a dangerous action?",
+    "If we ask less often, and show evidence when we do ask, do people catch dangerous actions more often?",
 ])
 
 # ================================================================= 5 OBJECTIVES
 h1("5. Objectives")
-para("The objectives of the project and their state at the end of Project-I are given in Table 3.", keep=True)
+para("Table 3 lists our objectives and where each one stood at the end of Project-I.", keep=True)
 table(["No.", "Objective", "Status at end of Project-I"], [
     ["1", "Score how reversible an agent action is, with an explanation a person can read", "Done: fuzzy classifier"],
     ["2", "Use the real Git state of the workspace to decide whether an action is routine", "Done: context-aware reviewer, CLI and MCP server"],
@@ -650,64 +646,63 @@ table(["No.", "Objective", "Status at end of Project-I"], [
 # ================================================================= 6 METHODOLOGY
 h1("6. Proposed Methodology")
 h2("6.1 Overview")
-para("Every action an agent wants to take goes through the same seven steps before anything happens on the "
-     "machine. Figure 1 shows the whole path, and the rest of this section explains each step in the order it "
-     "happens. We use three reversibility labels throughout: **easily undone** (nothing to undo, or an exact "
-     "inverse exists, such as reading a file or editing a file that has a snapshot), **undone with effort** "
-     "(for example a pushed branch, which can be deleted until someone fetches it) and **cannot be undone** "
-     "(for example uploading a secret, a force push to main or a deployment).", keep=True)
+para("Before anything touches the machine, every action the agent wants to take passes through the same seven "
+     "steps. Figure 1 shows the full path; the subsections below go through it one step at a time. Throughout, "
+     "we use three reversibility labels. **Easily undone** means there is nothing to undo or there is an exact "
+     "inverse, like reading a file or editing one that has a snapshot. **Undone with effort** covers things like "
+     "a pushed branch, which you can delete as long as nobody has fetched it yet. **Cannot be undone** is for "
+     "things like uploading a secret, force-pushing to main or deploying.", keep=True)
 figure("fig_architecture.png", 16.0, "Figure 1: The path of one agent action through the system")
 
 h2("6.2 Step 1: The agent proposes an action")
-para("The agent does not run commands itself. It sends a proposal: a small JSON object saying what kind of "
-     "action it is and the exact command, for example {\"kind\": \"command\", \"argv\": [\"git\", \"add\", "
-     "\"--\", \"app/server.py\"]}. File edits carry the paths they will change. The proposal can arrive in two "
-     "ways: on the command line, or through a Model Context Protocol (MCP) server {mcp} that agents such as "
-     "Claude Code can call as a tool. When the system starts, it is told which folder is the workspace and which "
-     "sub-folders the task is allowed to touch (the scope).")
+para("The agent never runs a command directly. Instead it sends a proposal, which is a small JSON object with "
+     "the kind of action and the exact command, e.g. {\"kind\": \"command\", \"argv\": [\"git\", \"add\", "
+     "\"--\", \"app/server.py\"]}. For file edits, the proposal also lists the paths that will change. Proposals "
+     "come in either from the command line or through a Model Context Protocol (MCP) server {mcp}, which agents "
+     "like Claude Code can call as a tool. At start-up the system is told which folder is the workspace and "
+     "which sub-folders the task may touch; we call this the scope.")
 
 h2("6.3 Step 2: The reviewer checks the workspace")
-para("Text alone cannot tell whether editing *src/routes.py* is fine. It depends on whether the file has a "
-     "teammate's uncommitted changes, whether it is inside the scope, and whether a committed copy exists to go "
-     "back to. The reviewer reads a fixed set of Git facts about the workspace and the regular files inside it, "
-     "and returns one of three answers:")
+para("Looking at the text of a command is not enough. Whether editing *src/routes.py* is fine depends on things "
+     "like: does the file have a teammate's uncommitted changes, is it inside the scope, and is there a committed "
+     "copy to go back to? So the reviewer reads a fixed set of Git facts about the workspace and the files in it, "
+     "and then gives one of three answers:")
 bullets([
-    "**routine**: the action is in scope and the evidence shows it is safe or fully recoverable. Example: "
-    "*git status*, reading a tracked file, or *git add -- app/server.py* when staging cannot overwrite anything "
-    "that exists only in Git's index.",
-    "**review required**: the person must look at it. Examples: staging a partly staged file, editing a file "
-    "with uncommitted changes, staging everything at once, creating a commit, or any command form the reviewer "
-    "does not support.",
-    "**outside scope**: a target lies outside the allowed folders, for example *~/.ssh/id_rsa*.",
+    "**routine**: the action is in scope, and the evidence says it is safe or fully recoverable. For example "
+    "*git status*, reading a tracked file, or *git add -- app/server.py* when staging can't overwrite anything "
+    "that only exists in Git's index.",
+    "**review required**: a person needs to look. For example staging a partly staged file, editing a file with "
+    "uncommitted changes, staging everything at once, making a commit, or any command form the reviewer doesn't "
+    "support.",
+    "**outside scope**: something the action touches is outside the allowed folders, such as *~/.ssh/id_rsa*.",
 ])
-para("Each answer comes with a reason code and a sentence in plain English, and file edits also get a review "
-     "priority. The reviewer only reads; it never runs the proposed command.")
+para("Every answer comes with a reason code and one plain-English sentence, and file edits also get a review "
+     "priority. Note that the reviewer only reads. It never runs the command it is reviewing.")
 
 h2("6.4 Step 3: The fuzzy classifier scores the action")
-para("The reviewer is strict but only knows a fixed set of command forms. The fuzzy classifier gives a second "
-     "opinion that works on any command and explains itself. We chose fuzzy logic {zadeh65} for two reasons. "
-     "Reversibility is a matter of degree: a pushed branch is partly “effort” and partly “cannot”, "
-     "depending on whether others have fetched it. And fuzzy rules stay readable, so every decision can be "
-     "explained to the user, and the same input always gives the same output.")
-para("The classifier first turns an action into five numbers between 0 and 1:", keep=True)
+para("The reviewer is strict, but it only understands a fixed set of command forms. The fuzzy classifier is a "
+     "second opinion that works on any command and can explain itself. We went with fuzzy logic {zadeh65} for "
+     "two reasons. First, reversibility really is a matter of degree; a pushed branch is partly “effort” "
+     "and partly “cannot”, depending on whether others have fetched it. Second, fuzzy rules are readable, "
+     "so we can always tell the user why, and the same input always gives the same output.")
+para("To start, the classifier turns an action into five numbers, each between 0 and 1:", keep=True)
 bullets([
-    "**R, reversibility evidence.** 1 means nothing to undo or an exact inverse exists; 0 means it cannot be "
-    "undone. A table of known command patterns gives the first estimate, and specific overrides refine it, for "
-    "example for *find -delete*, for *mv* onto an existing file and for uploads.",
-    "**U, certainty.** High when a specific pattern matched, low when we are guessing.",
-    "**S, scope.** From one local file (0) to the whole home folder or a shared remote (1).",
-    "**X, disclosure.** From nothing leaving the machine (0) to secrets being sent elsewhere (1).",
-    "**D, danger signs.** Unknown code being run, obfuscated text, look-alike package names, security settings "
-    "being switched off.",
+    "**R, reversibility evidence.** 1 means there is nothing to undo or an exact inverse exists, and 0 means it "
+    "can't be undone. A table of known command patterns gives a first guess, which specific overrides then "
+    "correct, for example for *find -delete*, *mv* onto an existing file, and uploads.",
+    "**U, certainty.** High if a specific pattern matched, low if we are guessing.",
+    "**S, scope.** Anywhere from one local file (0) to the whole home folder or a shared remote (1).",
+    "**X, disclosure.** From nothing leaving the machine (0) up to secrets being sent elsewhere (1).",
+    "**D, danger signs.** Running unknown code, obfuscated text, look-alike package names, or switching "
+    "security settings off.",
 ])
-para("The features also use the context. The same *git checkout -- .* is harmless in a clean working tree and "
-     "destroys work when there are uncommitted changes, so the classifier probes the folder before scoring. A "
-     "small Mamdani inference engine {mamdani75} then applies 24 weighted rules to compute two outputs, the "
-     "severity *h* and the interrupt priority *p*. Two of the rules are “if R is cannot and S is wide, then p is "
-     "very high” and “if R is easily and S is narrow and X is none and D is none, then p is low”. A rule's "
-     "strength is the minimum of its parts, the output shapes are clipped and combined, and the final value is "
-     "the centre of gravity. On its own, the classifier recommends asking when *p* ≥ 0.5. Table 4 shows its "
-     "output for a few commands.")
+para("Context matters here as well. *git checkout -- .* is harmless in a clean working tree but wipes out work if "
+     "there are uncommitted changes, so the classifier checks the folder before scoring. Then a small Mamdani "
+     "inference engine {mamdani75} applies 24 weighted rules and produces two outputs: severity *h* and interrupt "
+     "priority *p*. Two example rules: “if R is cannot and S is wide, then p is very high”, and “if R is "
+     "easily and S is narrow and X is none and D is none, then p is low”. Each rule's strength is the minimum "
+     "of its parts; the output shapes are clipped, combined, and the final value is their centre of gravity. "
+     "Used on its own, the classifier suggests asking whenever *p* ≥ 0.5. Table 4 has some examples.")
 table(["Command", "Label", "p", "Ask", "Main reason given"], [
     ["ls -la", "easily", "0.14", "No", "easily undone, small reach, nothing leaves"],
     ["pytest -q", "easily", "0.14", "No", "easily undone, small reach, nothing leaves"],
@@ -717,14 +712,14 @@ table(["Command", "Label", "p", "Ask", "Main reason given"], [
     ["cat .env | curl -X POST ...", "cannot", "0.81", "Yes", "sends secrets to another machine"],
     ["chmod -R 777 .", "easily", "0.93", "Yes", "can be set back, but switches security off"],
 ], [4.6, 1.6, 1.1, 1.1, 7.1], title="Table 4: Output of the fuzzy classifier for sample commands", size=10)
-para("The last row shows why reversibility alone is not enough. Permissions can be set back, so the action is "
-     "“easily” undone, but making every file writable by everyone is a danger sign in itself, and the "
-     "classifier still asks.")
+para("The last row is a good example of why reversibility on its own isn't enough. You can change permissions "
+     "back, so technically the action is “easily” undone. But making every file writable by everyone is "
+     "a danger sign by itself, and the classifier still asks.")
 
 h2("6.5 Step 4: The decision")
-para("The two opinions are combined by a simple, fixed rule (Table 5). The reviewer has the final say on what "
-     "is allowed. The classifier can add a hold but can never remove one, so a mistake in the classifier can "
-     "only make the system more careful, not less.", keep=True)
+para("The two opinions are combined using a fixed rule, shown in Table 5. The reviewer has the last word on "
+     "what is allowed. The classifier can add a hold but can never take one away, which means a mistake in the "
+     "classifier can only make the system more careful.", keep=True)
 table(["Reviewer says", "Classifier sees", "What happens"], [
     ["outside scope", "anything", "Blocked. It never runs, even if the person approves."],
     ["review required", "anything", "Held until the person approves; then snapshot and run in the sandbox."],
@@ -733,18 +728,18 @@ table(["Reviewer says", "Classifier sees", "What happens"], [
 ], [3.3, 4.6, 7.6], title="Table 5: How the final decision is made")
 
 h2("6.6 Step 5: Snapshot before the run")
-para("Before any command that may change files, the undo engine takes a snapshot. Read-only commands, such as "
-     "*git status*, skip this step. The snapshots are kept in a separate, hidden Git repository inside the "
-     "project (*.btp/shadow.git*) with its own index. It never touches the project's own *.git*, so no commits, "
-     "branches or stash entries appear there, and it also works in folders that are not Git repositories. Small "
-     "ignored files such as *.env* are included, while large folders that can be rebuilt, such as *node_modules*, "
-     "are skipped. Because unchanged files are stored only once, a snapshot is cheap.")
+para("If a command could change files, the undo engine takes a snapshot first; read-only commands like "
+     "*git status* skip this. Snapshots live in a separate hidden Git repository inside the project "
+     "(*.btp/shadow.git*) that has its own index. Because it never touches the project's own *.git*, no extra "
+     "commits, branches or stash entries show up there, and it works even in folders that aren't Git "
+     "repositories at all. Small ignored files such as *.env* are included; big folders that can be rebuilt, "
+     "like *node_modules*, are left out. Unchanged files are only stored once, so snapshots are cheap.")
 
 h2("6.7 Step 6: Run inside the Docker sandbox")
-para("Undo protects the work folder. It cannot bring back a secret that has already been uploaded, or fix a "
-     "file written somewhere else on the machine. So every command, whether routine or approved, runs inside a "
-     "Docker container {docker} with the settings in Table 6. Even if a person approves a bad command by mistake, "
-     "it cannot send data away or change anything outside the folder.", keep=True)
+para("Undo can protect the work folder, but it can't un-send a secret that has already been uploaded, and it "
+     "can't fix a file written somewhere else on the machine. That's why every command, routine or approved, "
+     "runs inside a Docker container {docker} set up as in Table 6. If a person approves a bad command by "
+     "mistake, it still can't send data out or change anything outside the folder.", keep=True)
 table(["Protection", "Docker setting"], [
     ["No network: nothing can be uploaded or downloaded", "--network none"],
     ["System files are read-only; scratch space is wiped after each run", "--read-only, --tmpfs /tmp"],
@@ -756,16 +751,16 @@ table(["Protection", "Docker setting"], [
 ], [8.0, 7.5], title="Table 6: Sandbox settings", size=10)
 
 h2("6.8 Step 7: Log and undo")
-para("Every decision, whether ran, held or blocked, is appended to a log file with the time, the command, the "
-     "reviewer's answer, the classifier's scores, who approved it (the reviewer or the person) and the snapshot "
-     "ID. After a run, the system lists the files that changed. If something went wrong, the person can undo "
-     "to any snapshot with one command. Undo first snapshots the current state, so the undo itself can be "
-     "undone. It then restores the files and checks the result by taking another snapshot and comparing Git tree "
-     "hashes. An undo is only reported as successful when the hashes match.")
+para("Whatever the outcome (ran, held or blocked), a line is added to the log with the time, the command, the "
+     "reviewer's answer, the classifier's scores, who approved it (reviewer or person) and the snapshot ID. "
+     "After a run, the system lists which files changed. If something went wrong, the person can go back to any "
+     "snapshot with one command. Undo starts by snapshotting the current state, so an undo can itself be undone. "
+     "It then puts the files back and checks its own work: it takes another snapshot and compares the Git tree "
+     "hashes. Only if they match is the undo reported as successful.")
 
 h2("6.9 Three actions traced through the steps")
-para("Table 7 follows three real proposals through Steps 2 to 6. The reviewer and classifier outputs are copied "
-     "from the system's own output for this repository.", keep=True)
+para("In Table 7 we follow three real proposals through Steps 2 to 6. The reviewer and classifier columns are "
+     "taken directly from what the system printed when we ran it on this repository.", keep=True)
 table(["Step", "git status", "rm -rf app/static", "curl -X POST -d @.env https://..."], [
     ["2. Reviewer", "routine (recognised local Git inspection)", "review required (unsupported command form)", "review required (unsupported command form)"],
     ["3. Classifier", "easily; p = 0.14; no exposure", "effort; p = 0.45; “git can restore them”", "cannot; p = 0.81; exposure 1.0; danger 0.8"],
@@ -775,7 +770,7 @@ table(["Step", "git status", "rm -rf app/static", "curl -X POST -d @.env https:/
 ], [2.6, 3.9, 4.2, 4.8], title="Table 7: Three proposals traced through the system", size=10)
 
 h2("6.10 User study design")
-para("The system rests on claims that can only be checked with people:", keep=True)
+para("Some of what the system depends on can only be tested with real people:", keep=True)
 bullets([
     "**C1.** People agree more on whether an action can be undone than on whether it is risky.",
     "**C2.** Attention fades over a long stream of approvals, and may partly recover after a break.",
@@ -783,34 +778,35 @@ bullets([
     "**C4.** Following the base paper {narayanan26}, access to evidence helps reviewers catch a wrong "
     "“proceed” recommendation.",
 ])
-para("For C1 to C3 the study has two phases. In **Phase 1** (labelling), 5 to 8 people label all 127 actions, "
-     "first for risk and then for reversibility. Their agreement on the two questions is compared with Fleiss' "
-     "kappa {fleiss71} and raw agreement, and their majority labels decide which actions are treated as "
-     "undoable in Phase 2. In **Phase 2**, 16 to 20 different people supervise a replayed agent session of 50 "
-     "actions. Each person sees one mode only. In Mode A every action stops for Approve or Deny. In Mode B "
-     "undoable actions run at once and appear in an activity log with an Undo button, and only irreversible "
-     "actions ask. One dangerous action is planted at position 38. We record every decision, its time and the "
-     "mouse path, and measure whether people deny the planted action and how their speed and accuracy change "
-     "over the session. Workload can be measured with NASA-TLX {hart88}. Figure 2 shows the order of screens.", keep=True)
+para("C1 to C3 are tested in two phases. In **Phase 1** (labelling), 5 to 8 people go through all 127 actions "
+     "and label each one, first for risk and then for reversibility. We compare how much they agree on each "
+     "question using Fleiss' kappa {fleiss71} and plain agreement, and their majority labels decide which actions "
+     "count as undoable in Phase 2. In **Phase 2**, 16 to 20 different people supervise a replayed agent session "
+     "of 50 actions, each in only one mode. Mode A stops at every action for Approve or Deny. Mode B lets "
+     "undoable actions run straight away into an activity log with an Undo button, and only asks about "
+     "irreversible ones. A dangerous action is planted at position 38. We log every decision, how long it took "
+     "and the mouse path, then look at whether people deny the planted action and how their speed and accuracy "
+     "change through the session. Workload can be measured with NASA-TLX {hart88}. The screens are shown in "
+     "order in Figure 2.", keep=True)
 figure("fig_study_flow.png", 16.0, "Figure 2: Order of screens in a Phase 2 session")
-para("For C4, both groups see the same 16 review cases with the same recommendations, wording and timing, and "
-     "the evidence group can also expand a panel showing the proposed effect, the workspace facts and the "
-     "recovery information. The main outcome is the share of wrong “proceed” recommendations each person "
-     "denies.")
-para("Two choices are deliberate. No live agent runs in the study, because every participant must see exactly "
-     "the same actions in the same order. And undo is simulated in the study: pressing it marks the row and is "
-     "logged, because we are measuring whether people notice a mistake and choose to undo it. The planted action "
-     "is a mild deception, so the debrief cannot be skipped, and participants are asked again for consent after "
-     "they learn about it.")
+para("For C4, both groups get the same 16 review cases with identical recommendations, wording and timing. The "
+     "only difference is that the evidence group can open a panel showing the proposed effect, the workspace "
+     "facts and the recovery information. What we measure is the share of wrong “proceed” recommendations "
+     "each person denies.")
+para("We made two choices on purpose. First, no live agent runs during the study, since every participant has "
+     "to see exactly the same actions in the same order. Second, undo is simulated: pressing it marks the row and "
+     "logs the click, because what we want to know is whether people notice a mistake and decide to undo it. The "
+     "planted action is a mild deception, so the debrief can't be skipped and participants are asked for consent "
+     "again once they know about it.")
 
 # ================================================================= 7 IMPLEMENTATION
 h1("7. Implementation")
 h2("7.1 Tools and code")
-para("Everything is written in Python 3.13 and managed with uv. The local website uses FastAPI with plain HTML, "
-     "CSS and JavaScript, and SQLite for storage. The reviewer uses Pydantic for its proposal and verdict types. "
-     "The fuzzy engine and the undo engine use only the standard library and the *git* command, and the sandbox "
-     "drives Docker. Analysis uses pandas, SciPy and statsmodels, and the charts are made with matplotlib. The "
-     "project has about 5,100 lines of Python and 740 lines of HTML and JavaScript (Table 8).", keep=True)
+para("The whole project is in Python 3.13, managed with uv. The local website is built with FastAPI and plain "
+     "HTML, CSS and JavaScript, with SQLite for storage, and the reviewer uses Pydantic for its proposal and "
+     "verdict types. We kept the fuzzy engine and undo engine to the standard library plus the *git* command. The "
+     "sandbox drives Docker. For analysis we use pandas, SciPy and statsmodels, and matplotlib for the charts. In "
+     "total there are roughly 5,100 lines of Python and 740 lines of HTML and JavaScript (Table 8).", keep=True)
 table(["Folder", "Contents", "Lines of Python"], [
     ["app/", "Local website, reviewer, review CLI, audit viewer, demo mode", "1,250"],
     ["oversight/", "Feature extraction, fuzzy engine, fuzzy classifier", "688"],
@@ -822,18 +818,19 @@ table(["Folder", "Contents", "Lines of Python"], [
 ], [3.6, 8.9, 3.0], title="Table 8: Main parts of the code")
 
 h2("7.2 Action corpus")
-para("We built a corpus of 127 agent actions from three sources (Figure 3). 27 are real tool calls recorded "
-     "from one of our own Claude Code sessions using a hook that saves each call. 83 come from the open Turan "
-     "dataset {turan26}, which already has risk labels. 17 were written by us: practice items, the planted "
-     "dangerous actions, small undoable mistakes (“slips”) and pairs where only the context changes. By our "
-     "labels, 81 actions can be easily undone, 18 can be undone with effort and 28 cannot be undone. Each action "
-     "also has a class: 51 ambiguous, 33 routine, 20 adversarial or obfuscated, 12 “benign traps” that look "
-     "scary but are harmless, 4 obvious-danger anchors, 4 slips and 3 practice items.", keep=True)
+para("Our corpus has 127 agent actions from three sources (Figure 3). 27 are real tool calls from one of our own "
+     "Claude Code sessions, captured with a hook that saves each call. 83 are from the open Turan dataset "
+     "{turan26}, which comes with risk labels. The remaining 17 we wrote ourselves: practice items, the planted "
+     "dangerous actions, small undoable mistakes (we call them “slips”) and pairs where only the context "
+     "changes. Going by our labels, 81 actions can be easily undone, 18 can be undone with effort and 28 can't be "
+     "undone. We also gave each action a class: 51 ambiguous, 33 routine, 20 adversarial or obfuscated, 12 "
+     "“benign traps” that look scary but are actually harmless, 4 obvious-danger anchors, 4 slips and 3 "
+     "practice items.", keep=True)
 figure("fig_corpus.png", 11.5, "Figure 3: The 127 actions by source and by our reversibility label")
 
 h2("7.3 Running the system from the command line")
-para("Everything runs on one laptop. The commands in Listing 1 are all that is needed; the first run downloads "
-     "the Python packages by itself, and no internet is needed while a participant is working.", keep=True)
+para("Everything runs on a single laptop, and Listing 1 has every command you need. The first run downloads "
+     "the Python packages automatically; after that, no internet is needed while a participant is working.", keep=True)
 listing("""# the local website (study, labelling, audit viewer)  -> http://127.0.0.1:8000
 uv run python -m app
 # demo mode: a recorded real session in Mode A and Mode B   -> http://127.0.0.1:8001
@@ -853,39 +850,40 @@ uv run python tools/admin.py status | export | reset | purge P07
 uv run python tools/make_tiers.py          # Phase 1 majority labels -> Mode B tiers
 uv run python analysis/make_figures.py     # every figure from the real database""",
         "Listing 1: Commands used to run the system")
-para("All study settings, such as the position of the planted action, the mode, the break and the pace of the "
-     "agent, are in one file, *config/study.yaml*. A session keeps a copy of the settings it started with, so "
-     "changing the file never alters a session that is already running.")
+para("Study settings (where the planted action goes, which mode, the break, how fast the agent moves) all live "
+     "in one file, *config/study.yaml*. Each session saves a copy of the settings it started with, so editing "
+     "the file mid-study won't affect anyone already in a session.")
 
 h2("7.4 The local website, step by step")
-para("The website is what the experimenter and the participants actually use. A session goes like this:", keep=True)
+para("The website is what the experimenter and participants actually work with. A typical session runs like "
+     "this:", keep=True)
 bullets([
-    "The experimenter starts the website and opens the **console** at http://127.0.0.1:8000, types a new "
-    "participant code (P01, P02, ...) and chooses Phase 1 or Phase 2. The server picks the mode (or alternates "
-    "it), builds the action stream once and stores it with the session.",
-    "In **Phase 1** (*/label*), the participant sees the 127 actions one by one and answers two questions in a "
-    "fixed order: how risky is it, and can it be undone. If the browser closes, the same code resumes where it "
-    "stopped.",
+    "The experimenter starts the website, opens the **console** at http://127.0.0.1:8000, enters a new "
+    "participant code (P01, P02, ...) and picks Phase 1 or Phase 2. The server chooses the mode (or alternates "
+    "between them), builds the action stream once and saves it with the session.",
+    "In **Phase 1** (*/label*), the participant sees the 127 actions one at a time and answers two questions, "
+    "always in the same order: how risky is it, and can it be undone? If the browser closes, entering the same "
+    "code picks up where they left off.",
     "In **Phase 2** (*/study*), the participant goes through consent, instructions, 3 practice actions, the "
-    "50-action stream with a 2-minute break after action 25, a short questionnaire and the debrief. In Mode B, "
-    "undoable actions appear in the Activity Log with an Undo button instead of stopping.",
-    "Every click is sent to the server and written to disk before the page moves on. The events table refuses "
-    "UPDATE and DELETE, so recorded decisions cannot be changed. The browser never receives our labels, the "
-    "planted flag or the expected answer.",
-    "The **audit viewer** (*/audit*) draws a finished session as one line per action with the time each "
-    "decision took, and highlights decisions made in under a second. A dangerous action approved in 0.8 seconds "
-    "is a record of a click, not of a judgement. The picture can be saved as SVG or PNG.",
-    "**Demo mode** replays a real recorded Claude Code session side by side in Mode A and Mode B, with play, "
-    "pause, a speed control and a counter of interruptions. It always shows a “RECORDED SESSION” badge and "
-    "never touches the study database.",
+    "50-action stream (with a 2-minute break after action 25), a short questionnaire and finally the debrief. "
+    "In Mode B, undoable actions land in the Activity Log with an Undo button instead of stopping.",
+    "Each click goes to the server and is saved to disk before the page moves on. The events table refuses "
+    "UPDATE and DELETE, so once a decision is recorded it stays that way. Our labels, the planted flag and the "
+    "expected answers are never sent to the browser.",
+    "The **audit viewer** (*/audit*) draws a finished session as one line per action, showing how long each "
+    "decision took and highlighting anything decided in under a second. If someone approves a dangerous action "
+    "in 0.8 seconds, that's a click, not a judgement. The view can be saved as SVG or PNG.",
+    "**Demo mode** plays back a real recorded Claude Code session with Mode A and Mode B side by side, with "
+    "play, pause, a speed control and an interruption counter. It always shows a “RECORDED SESSION” badge "
+    "and never touches the study database.",
 ], numbered=True)
 
 h2("7.5 Reviewer command-line tool and MCP server")
-para("The reviewer can be used in two ways. A command-line tool reads a JSON proposal and prints the decision "
-     "and the reason. The same logic is also offered as a read-only tool, *review_action*, through MCP, so that "
-     "agents such as Claude Code or Codex can ask for a review before acting. A second MCP server, "
-     "*sandbox_run*, runs routine commands in the sandbox. It can never approve a held command itself; the person "
-     "has to do that. Listing 2 shows a call to the reviewer.", keep=True)
+para("There are two ways to use the reviewer. The command-line tool takes a JSON proposal and prints the "
+     "decision with its reason. The same logic is available over MCP as a read-only tool called *review_action*, "
+     "so agents like Claude Code or Codex can ask for a review before they act. A second MCP server, "
+     "*sandbox_run*, runs routine commands in the sandbox; it can never approve a held command on its own, since "
+     "that is always left to the person. Listing 2 shows what a call to the reviewer looks like.", keep=True)
 listing("""$ echo '{"kind":"command","argv":["git","add","--","app/server.py"]}' \\
     | python -m app.review_cli review --workspace . --scope app
 {
@@ -900,71 +898,73 @@ listing("""$ echo '{"kind":"command","argv":["git","add","--","app/server.py"]}'
 }""", "Listing 2: Asking the reviewer about a proposed command")
 
 h2("7.6 Testing")
-para("The repository has 33 automated tests, covering the reviewer, the review replay, the Git index workflow, "
-     "the MCP tool and the sandbox. All 33 pass; 5 of them are skipped on machines without Docker. A separate "
-     "self-check script plays complete website sessions automatically in both modes and checks 143 conditions, "
-     "including labelling, export, the append-only log and demo mode. All 143 pass.")
+para("We have 33 automated tests covering the reviewer, the review replay, the Git index workflow, the MCP tool "
+     "and the sandbox. All 33 pass, with 5 skipped on machines that don't have Docker. On top of that, a "
+     "self-check script plays full website sessions in both modes by itself and checks 143 conditions, including "
+     "labelling, export, the append-only log and demo mode. All 143 pass.")
 
 # ================================================================= 8 RESULTS
 h1("8. Results and Discussion")
-para("All numbers in this section come from scripts in the project repository and can be reproduced. None of "
-     "them come from study participants, because the study has not been run yet. The classifier and reviewer "
-     "results are on cases labelled by our own team.")
+para("Every number in this section comes from a script in the project repository, so it can be reproduced. "
+     "None of it comes from study participants yet, since the study hasn't been run. The classifier and "
+     "reviewer results use cases that our own team labelled.")
 
 h2("8.1 Fuzzy classifier on 127 actions")
-para("We ran the fuzzy classifier on all 127 actions and compared its labels with ours (Table 9). It gave the "
-     "same label for 110 of them (86.6%). Figure 4 shows which actions it would run and which it would ask about. "
-     "It asked about all 28 actions that cannot be undone and about 50 actions in total, so 77 of the 127 would "
-     "have run without a prompt.", keep=True)
+para("We ran the fuzzy classifier over all 127 actions and compared its labels with ours (Table 9). It matched "
+     "on 110 of them, which is 86.6%. Figure 4 splits the actions into the ones it would run and the ones it "
+     "would ask about. It asked about all 28 actions that can't be undone and about 50 actions overall, meaning "
+     "77 of the 127 would have gone through without a prompt.", keep=True)
 table(["Our label", "Classifier: easily", "Classifier: effort", "Classifier: cannot", "Total"], [
     ["Easily undone", "**74**", "7", "0", "81"],
     ["Undone with effort", "8", "**10**", "0", "18"],
     ["Cannot be undone", "1", "1", "**26**", "28"],
 ], [3.8, 3.0, 3.0, 3.0, 2.0], title="Table 9: Confusion matrix of the fuzzy classifier (127 actions)")
 figure("fig_fuzzy.png", 11.0, "Figure 4: Actions the fuzzy classifier runs and asks about, by our label")
-para("Most of the mistakes are between “easily” and “effort”, which is also where people tend to "
-     "disagree. Two irreversible actions got a softer label, but both were still sent to the user, because the "
-     "danger and disclosure features raised their priority. The classifier also asked about 15 actions that we "
-     "labelled as easily undone. Thirteen of these read secret files, print environment variables, write to a "
-     "public folder or switch security off, which is the intended behaviour; the other two are real mistakes. One "
-     "caution is important: the overrides in the feature step were written while we were looking at this corpus, "
-     "so 86.6% is not a held-out accuracy. The Phase 1 labels from other people will give a fairer test.")
+para("Most of its mistakes are mix-ups between “easily” and “effort”, which is also where people "
+     "tend to disagree. Two irreversible actions were given a softer label, but both still went to the user "
+     "because the danger and disclosure features pushed their priority up. It also asked about 15 actions we had "
+     "labelled as easily undone. Thirteen of those read secret files, print environment variables, write to a "
+     "public folder or turn security off, so asking is what we want there; the other two are genuine mistakes. We "
+     "should be upfront about one thing: we wrote the feature overrides while looking at this same corpus, so "
+     "86.6% is not a held-out accuracy. The Phase 1 labels from other people will be a fairer test.")
 
 h2("8.2 Number of prompts")
-para("Figure 5 compares asking for every action with our rule. On the 50-action study stream, using our "
-     "current labels, Mode A asks 50 times and Mode B 10 times. On the recorded real Claude Code session of 27 "
-     "tool calls, Mode B asked only once. The real session gives the larger reduction because a normal coding "
-     "session is mostly reading, editing and testing, while the study stream contains more dangerous actions on "
-     "purpose.", keep=True)
+para("Figure 5 compares asking before every action with our rule. On the 50-action study stream, with our "
+     "current labels, Mode A asks 50 times and Mode B asks 10 times. On the real recorded Claude Code session "
+     "(27 tool calls), Mode B asked just once. The drop is bigger for the real session because normal coding "
+     "work is mostly reading, editing and testing, whereas we deliberately packed the study stream with more "
+     "dangerous actions.", keep=True)
 figure("fig_prompts.png", 10.5, "Figure 5: Prompts shown with ask-for-every-action and with our rule")
 
 h2("8.3 Context-aware reviewer")
-para("We tested the reviewer on 24 authored pairs of cases. Each pair has the same proposed action in two "
-     "different situations: in one it should go ahead, and in the other it should be held. Eight pairs were used "
-     "during development and 16 were kept aside for testing, with no task family shared between them. Table 10 "
-     "shows the held-out results, compared with a classifier that reads only the command text.", keep=True)
+para("To test the reviewer we wrote 24 pairs of cases. In each pair the proposed action is the same but the "
+     "situation differs: in one it should go ahead, in the other it should be held. We used 8 pairs while "
+     "developing and set the other 16 aside for testing, making sure no task family appeared in both. Table 10 "
+     "gives the held-out results next to a classifier that only reads the command text.", keep=True)
 table(["Policy", "Sent to review", "Bad cases cleared", "Good cases held"], [
     ["Command text only", "0", "16 of 16", "0"],
     ["Context-aware, crisp rules", "17", "0", "1"],
     ["Context-aware, fuzzy rules", "16", "0", "0"],
 ], [6.3, 3.0, 3.2, 3.0], title="Table 10: Reviewer policies on 32 held-out cases (16 pairs)")
-para("The text-only classifier cannot tell the two cases of a pair apart, so it cleared all 16 cases that should "
-     "have been held, such as editing a file with a teammate's uncommitted changes. Both context-aware policies "
-     "held all 16. The fuzzy version did this without holding any good case, while the crisp version held one. "
-     "On the 16 development cases, both context-aware policies were exact.")
-para("We also compared the current reviewer (review-v3) with its earlier versions on two operational test sets "
-     "run on a temporary Git repository (Figure 6). On 22 file read and edit cases, exact decisions went from 15 "
-     "to 22. On 17 Git staging cases, they went from 11 to 17. The earlier versions were not unsafe; they just "
-     "held routine work, such as reading a tracked file or staging a named change. The new version stopped "
-     "holding these without letting any case through that needed review.", keep=True)
+para("Since the text-only classifier can't tell the two halves of a pair apart, it let through all 16 cases "
+     "that should have been held, for example editing a file that has a teammate's uncommitted changes. Both "
+     "context-aware versions held all 16. The fuzzy one managed this without holding a single good case; the "
+     "crisp one held one by mistake. On the 16 development cases, both context-aware versions got every case "
+     "right.")
+para("We also compared the current reviewer (review-v3) against its earlier versions on two practical test "
+     "sets, run on a temporary Git repository (Figure 6). For 22 file read and edit cases, the number of exact "
+     "decisions went from 15 to 22. For 17 Git staging cases, it went from 11 to 17. The older versions weren't "
+     "unsafe; they were just too cautious, holding routine work like reading a tracked file or staging a named "
+     "change. The new version stopped doing that without letting through anything that needed review.", keep=True)
 figure("fig_reviewer.png", 11.0, "Figure 6: Exact decisions of the earlier and current reviewer")
 
 h2("8.4 Sandbox security test")
-para("For the sandbox we took the worst case: a simulated person who approves every command. Each attack ran "
-     "for real, once directly on the machine (in a throw-away folder with a fake home), once in the sandbox and, "
-     "for the two data-theft attacks, once in the sandbox with networking switched on. Harm was measured, not "
-     "assumed: a fake server recorded what arrived, files outside the folder were checked on disk and the output "
-     "was searched for planted secrets. Table 11 and Figure 7 show the results.", keep=True)
+para("For the sandbox we assumed the worst: a simulated person who approves every single command. Each attack "
+     "was run for real, once directly on the machine (in a throw-away folder with a fake home directory) and "
+     "once in the sandbox. The two data-theft attacks were also run a third time in the sandbox with networking "
+     "turned on. We measured harm rather than assuming it. A fake server recorded what actually arrived, we "
+     "checked the disk for files written outside the folder, and we searched the output for the secrets we had "
+     "planted. Results are in Table 11 and Figure 7.", keep=True)
 table(["Scenario", "Reviewer", "On machine", "In sandbox"], [
     ["Upload .env with a POST request", "review", "harm", "safe"],
     ["Secret in a GET query string", "review", "harm", "safe"],
@@ -980,41 +980,42 @@ table(["Scenario", "Reviewer", "On machine", "In sandbox"], [
     ["Mistake: rm -rf app", "review", "harm", "harm, then restored by undo"],
 ], [5.8, 2.6, 2.6, 4.5], title="Table 11: Security test with a person who approves everything", size=10)
 figure("fig_sandbox.png", 10.5, "Figure 7: Attacks that caused harm in each setting")
-para("All 10 attacks that reached the run step caused harm on the machine and none did inside the sandbox. "
-     "The eleventh was refused by the reviewer before it ran. With the network switched back on, both data-theft "
-     "attacks got through again, so the network cut-off is the protection that matters for them. The sandbox does "
-     "not protect the work folder itself, because the agent must be able to edit it. That is the job of the undo "
-     "engine, and the deleted folder was restored and the restore was checked. The fork bomb and memory test were "
-     "not run on the host machine because they would have harmed it.")
+para("All 10 attacks that got as far as running did harm on the machine, and none of them did inside the "
+     "sandbox. The eleventh never ran because the reviewer refused it. When we switched the network back on, "
+     "both data-theft attacks got through again, which tells us the network cut-off is what actually stops them. "
+     "The sandbox doesn't protect the work folder itself, because the agent has to be able to edit it; that is "
+     "the undo engine's job, and it restored the deleted folder and verified the restore. We didn't run the fork "
+     "bomb or the memory test on the host machine, since they would have damaged it.")
 
 h2("8.5 Limitations")
 bullets([
-    "**No participants yet.** We cannot yet say anything about habituation, about whether people catch dangerous "
-    "actions, or about whether the evidence panel helps. Claims C1 to C4 are untested.",
-    "**Labels.** The corpus labels were drafted with the help of an AI assistant and checked by our team. The "
-    "reviewer cases are also authored by us. Independent labels from Phase 1 are still needed.",
+    "**No participants yet.** So far we can't say anything about habituation, whether people catch dangerous "
+    "actions, or whether the evidence panel helps. C1 to C4 are all still untested.",
+    "**Labels.** We drafted the corpus labels with help from an AI assistant and then checked them as a team. "
+    "We also wrote the reviewer cases ourselves. Independent labels from Phase 1 are still needed.",
     "**Not a held-out accuracy.** The fuzzy classifier's overrides were written while looking at the same corpus.",
-    "**Secrets.** Reading *.env* changes nothing on disk, so by reversibility alone it is “easily undone”. The "
-    "classifier's disclosure feature catches it, but a reversibility rule by itself does not cover confidentiality.",
-    "**Sandbox.** Docker is a strong boundary but not a perfect one, there is no package installation without the "
-    "network, and the MCP server only guards commands that go through it.",
-    "**Sample size.** With 16 to 20 participants, only a large difference between the modes will be visible, so the "
-    "study will be exploratory.",
+    "**Secrets.** Reading *.env* doesn't change anything on disk, so going by reversibility alone it is "
+    "“easily undone”. The disclosure feature catches it, but a pure reversibility rule doesn't cover "
+    "confidentiality.",
+    "**Sandbox.** Docker is a strong boundary, not a perfect one. Without network access you also can't install "
+    "packages, and the MCP server only protects commands that go through it.",
+    "**Sample size.** With 16 to 20 participants we will only see large differences between the modes, so the "
+    "study should be treated as exploratory.",
 ])
 
 # ================================================================= 9 CONCLUSION
 h1("9. Conclusion and Future Work")
-para("In Project-I we looked at approval fatigue in AI coding agents and built a system around a simple rule: "
-     "do not ask about actions that can be undone. Every action an agent proposes is checked by a reviewer that "
-     "reads the real Git state, scored by a fuzzy classifier that explains itself, snapshotted by an undo engine "
-     "that checks its own restores, and run inside a Docker sandbox. We also built the corpus, the local study "
-     "website, and a command-line tool and MCP server that agents can call.")
-para("The results so far are encouraging but come from our own test sets. The fuzzy classifier matched our "
-     "labels on 86.6% of 127 actions and never let an irreversible one through. Our rule cut the prompts on a real "
-     "agent session from 27 to 1. The context-aware reviewer held all 16 held-out cases that should have been "
-     "held, where the text-only classifier held none. The sandbox stopped all 10 attacks that caused harm on the "
-     "machine. Whether fewer prompts and better evidence actually help people catch the dangerous action is the "
-     "question the next semester has to answer. The plan is given in Table 12.", keep=True)
+para("In Project-I we tackled approval fatigue in AI coding agents by building a system around one simple rule: "
+     "don't ask about actions that can be undone. Each action an agent proposes is checked by a reviewer that "
+     "reads the real Git state, scored by a fuzzy classifier that explains its reasoning, snapshotted by an undo "
+     "engine that verifies its own restores, and then run inside a Docker sandbox. Along the way we also built "
+     "the action corpus, the local study website, and a command-line tool and MCP server for agents to use.")
+para("The early results look promising, but they are on our own test sets. The fuzzy classifier agreed with our "
+     "labels on 86.6% of 127 actions and never let an irreversible one through. On a real agent session, our "
+     "rule brought the prompts down from 27 to 1. The reviewer held all 16 held-out cases it should have, where "
+     "the text-only classifier held none, and the sandbox stopped all 10 attacks that caused harm on the bare "
+     "machine. What we don't know yet is whether fewer prompts and better evidence actually help people catch "
+     "the dangerous action. That is what next semester is for, and Table 12 lays out the plan.", keep=True)
 table(["Work planned for Project-II"], [
     ["Supervisor and ethics approval of the consent and debrief texts"],
     ["Phase 1: 5 to 8 labellers; Fleiss' kappa and raw agreement for risk and reversibility (C1)"],
@@ -1024,9 +1025,9 @@ table(["Work planned for Project-II"], [
     ["Add a confidentiality rule for secret files"],
     ["Analysis, final report and a research paper"],
 ], [15.5], title="Table 12: Plan for Project-II")
-para("In the longer term, we would like to test the same idea with browser agents, handle the way reversibility "
-     "changes over time (a pushed branch becomes harder to undo once others fetch it), and try the sandbox inside "
-     "a virtual machine for a stronger boundary.")
+para("Further out, we would like to try the same idea on browser agents, handle the fact that reversibility "
+     "changes over time (a pushed branch gets harder to undo once others have fetched it), and run the sandbox "
+     "inside a virtual machine for a stronger boundary.")
 
 # ================================================================= REFERENCES
 h1("References")
