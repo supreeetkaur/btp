@@ -1,4 +1,4 @@
-# Reversibility-first oversight for coding agents
+# Reversibility-First Oversight for LLM Coding Agents: Effect-Based Action Review, Verified Snapshot Rollback and Container Isolation over the Model Context Protocol
 
 B.Tech Major Project, IT Department, NSUT, 2026–27. Branch `v3-final`.
 

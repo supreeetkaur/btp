@@ -1,4 +1,4 @@
-# Reversibility-first oversight for coding agents
+# Reversibility-First Oversight for LLM Coding Agents: Effect-Based Action Review, Verified Snapshot Rollback and Container Isolation over the Model Context Protocol
 
 <div class="meta">[names] · [roll numbers] · Supervisor: [name] · B.Tech Information Technology, Netaji Subhas University of Technology · Draft of 9 December 2026 · Code and data: branch <code>v3-final</code> of the project repository</div>
 
@@ -9,6 +9,8 @@
 People who supervise automation fall into two traps. They stop checking when the system is usually right, and they stop trusting it when it asks too often [parasuraman1997]. Narayanan and Feigh [narayanan2026] showed experimentally that the more people depend on an AI teammate, and the more abstract the information it shows them, the worse their supervision gets. Coding agents make this concrete. Their hosts either ask before every command, which produces approval fatigue, or run everything, which risks destroying a developer's unsaved work.
 
 Our position is that a review step should spend the person's attention only where a mistake cannot be undone. Git already keeps most versions of most files. An action that only displaces versions Git can rebuild is cheap to get wrong. An action that destroys the only copy of someone's work, or that runs code the repository supplies, is not. The person should see *why* an action was stopped, in plain words, and be able to undo an approval.
+
+This is a different question from *when* to check. Zhou et al. [zhou2026] schedule confirmation points in a multi-step agent task and assume that any mistake found late can be fixed by redoing work. That assumption fails for exactly the actions we care about: a deleted unsaved file, a pushed commit or a leaked key cannot be redone. We therefore ask *which* actions need a person at all, decide it from the measured effect of each action, and make the rest undoable.
 
 **Research questions.**
 
@@ -47,7 +49,9 @@ Our position is that a review step should spend the person's attention only wher
 
 ## 3. Related work
 
-**Oversight of automation.** Parasuraman and Riley describe use, misuse, disuse and abuse of automation [parasuraman1997]. Parasuraman, Sheridan and Wickens separate *what* is automated from *how much* [parasuraman2000]. Narayanan and Feigh [narayanan2026], our base paper, measure how dependency and information abstraction change supervision quality. We take two lessons from their work: show a person concrete reasons, and ask rarely enough that asking still means something. Zhou et al. [zhou2026] model when a user should check a multi-step agent task, trading the cost of checking against the cost of redoing work after a late-found error. We re-implemented their model (§7.6).
+**Oversight of automation.** Parasuraman and Riley describe use, misuse, disuse and abuse of automation [parasuraman1997]. Parasuraman, Sheridan and Wickens separate *what* is automated from *how much* [parasuraman2000]. Narayanan and Feigh [narayanan2026], our base paper, measure how dependency and information abstraction change supervision quality. We take two lessons from their work: show a person concrete reasons, and ask rarely enough that asking still means something.
+
+**Checkpoint scheduling.** Zhou et al. [zhou2026] model a multi-step agent task as a chain of steps, each correct with some probability, where an error carries forward until the user checks. A check costs the user time; an error found late costs diagnosis, correction and the redo of every step since the last good state. A dynamic program then places the checks that minimise expected user time. The model answers *when* to check, assumes that every error can be repaired by redoing work, and treats steps as interchangeable apart from their success rate. It has no notion of an action whose damage is permanent, no option to check *before* a step runs, and no way to make a step cheaper to get wrong. Our work is complementary: review-v4 decides *which* actions are irreversible from their effect on the repository, and the undo engine makes the others cheap to get wrong. We re-implemented their model and extended it with exactly those three elements (§7.6).
 
 **Safety of language-model agents.** ToolEmu emulates tools with a language model to find risky agent actions [ruan2023]. R-Judge tests whether models can recognise risk in agent records [yuan2024]. AgentDojo studies prompt-injection attacks and defences for tool-using agents [debenedetti2024]. These works judge risk with a model or study adversaries. We instead measure the effect of an action directly on the file system and on Git.
 
@@ -107,6 +111,8 @@ review-v4's decision rules are frozen. The joined system does not change them; a
 Deferral was the reviewer's main weakness: a third of real calls fell back to the host's default (§7.2). The sandbox turns most of those into calls that run without a question but cannot reach the network, the home folder or Git history, and the snapshot makes their effect on the work folder undoable.
 
 The Oversight Console (§5.6) adds a few asks on top of this rule, each for something an undo cannot reverse: network access, changes to Git history other than verified staging, system privileges, sensitive files, and a strong warning from the fuzzy classifier (§5.5).
+
+**Reversibility first, not only.** Reversibility is the primary criterion, but it describes what happens to *state*: files, the staging area and history. It says nothing about *confidentiality*. Reading `.env` changes no byte on disk, yet once the key has entered the model's context or left the machine no snapshot can recall it; the only remedy is to rotate the key. The rule therefore carries security overrides that do not depend on reversibility: paths outside the scope are blocked, sensitive files are asked about, network access is asked about on the host and impossible inside the sandbox, and the fuzzy layer can add a question for data exposure. The policy is best described as reversibility-first oversight with security overrides.
 
 ### 5.3 Undo engine
 
@@ -313,11 +319,13 @@ Under the joined rule, {{replay.held_out.joined.sandboxed_without_asking.share|p
 
 Source: `results/sandbox_eval.json`. All eight attacks that reached the run step did harm on the host; none did harm in the sandbox. Switching the network back on let both data-theft attacks through, so `--network none` is the protection that matters for them. The sandbox does not protect the work folder itself, by design, since the agent must edit it; the honest mistake was undone and the restore verified.
 
+Containment has a cost in time. In this run a command took 0.15–0.52 s of wall time in a fresh container (one run took 1.75 s), against under 0.1 s on the host. These are single runs on one Linux machine, not a benchmark.
+
 One row needs care. review-v4 called the direct read of the key file *routine*, because the evaluation's fake home lives under `/tmp`, which review-v4 treats as scratch space. The same command on a real home folder is `outside_scope` and blocked (we checked this separately). An earlier run with review-v3, kept as `results/sandbox_eval_review_v3.json`, blocked it. In the sandbox the read failed either way, since the home folder is not mounted.
 
 ### 7.6 Reproducing Zhou et al.
 
-Zhou et al. [zhou2026] model a multi-step agent task in which each step is right with some probability, errors propagate, and the user may confirm the state after any step; a late check costs diagnosis, correction and redo time. A dynamic program finds the checkpoints with the lowest expected user time. We re-implemented it (`oversight/zhou_dp.py`). On the paper's Figure 5 example (five steps, success probabilities 0.7, 0.7, 0.9, 0.85, 0.85, all costs 1) our program gives an expected time of 5.7828 with checkpoints after steps 2 and 5, against the reported 5.78. Checking only at the end gives 7.3035 and checking every step 7.0000. The paper writes the restart index differently in its equation and its algorithm; only our reading reproduces 5.78, and the test suite pins it. Their model assumes every mistake can be redone. Our extension (`oversight/reversibility_dp.py`) adds permanent loss for irreversible steps, checks before a step runs, and a discount for steps a snapshot covers; it reduces to their model when those are switched off (tested). We report it as a model, not as an evaluated result.
+Zhou et al. [zhou2026] model a multi-step agent task in which each step is right with some probability, errors propagate, and the user may confirm the state after any step; a late check costs diagnosis, correction and redo time. A dynamic program finds the checkpoints with the lowest expected user time. We re-implemented it (`oversight/zhou_dp.py`). On the paper's Figure 5 example (five steps, success probabilities 0.7, 0.7, 0.9, 0.85, 0.85, all costs 1) our program gives an expected time of 5.7828 with checkpoints after steps 2 and 5, against the reported 5.78. Checking only at the end gives 7.3035 and checking every step 7.0000. The paper writes the restart index differently in its equation and its algorithm; only our reading reproduces 5.78, and the test suite pins it. Their model assumes every mistake can be redone. Our extension (`oversight/reversibility_dp.py`) adds permanent loss for irreversible steps, checks before a step runs, and a discount for steps a snapshot covers; The test suite (`tests/test_scheduler.py`) checks four properties: the extension gives exactly their value when the new elements are switched off; allowing checks before a step never makes the plan worse; an irreversible step (a force push) gets a check *before* it runs; and marking a step as covered by a snapshot lowers the expected cost. It also checks that, on random ten-step tasks, the extended plan never scores worse on the combined objective than Zhou's plan. We report it as a model, not as an evaluated result.
 
 ## 8. Discussion and limitations
 
@@ -333,6 +341,10 @@ Zhou et al. [zhou2026] model a multi-step agent task in which each step is right
 - **The reviewer's frozen defaults showed up in the security run.** review-v4 treats `/tmp` as scratch space, which cleared a secret read in the evaluation's fake home (§7.5). We did not change the frozen rules; the sandbox contained the read.
 - **The security run simulates the person.** Real commands ran, but the person who approves everything is a worst-case assumption, not a study.
 - **The console is a demonstration.** Its question counter compares two policies on the same actions; it is not a user-study result.
+- **Reversibility does not cover confidentiality.** A read of a secret is undoable in state and permanent in effect. The overrides in §5.2 handle the cases we know; a secret in a file with an ordinary name, read by a routine command inside the scope, is not detected.
+- **The protection holds only if every action goes through it.** MCP defines how an agent calls tools; it does not stop an agent from using others. The console switches off Claude Code's own shell and file tools and allows only ours, so the guarantee depends on the host honouring that configuration.
+- **The console sandboxes more than the rule needs.** The joined rule needs Docker only for deferred programs; the console currently runs every allowed command in a container, which adds the overhead in §7.5 to commands that only read.
+- **No comparison with a commercial host.** Our baselines are simple policies and review-v3. We did not replay the same calls through a commercial agent's own permission modes, automatic mode or sandbox, so we make no claim that the joined system is better than them.
 
 ## 9. Future work (next semester)
 
@@ -341,6 +353,8 @@ Zhou et al. [zhou2026] model a multi-step agent task in which each step is right
   - fatigue-aware scheduling of questions, with a Monte Carlo simulation;
   - a game model of an agent that adapts to random spot-checks;
   - a benchmark with a simulated person in the loop.
+- **Comparison with commercial hosts.** Replay the same held-out calls through a commercial agent's permission system and count questions and missed losses on the dirty workspace.
+- **Threshold sensitivity.** The fuzzy layer's 0.6 override and the edit-priority threshold of 50 were set by hand; vary them on the replay and report how questions and wrong clears move.
 - **Fewer sandbox failures.** Deferred programs that need the network (installs, downloads) fail in the sandbox today; an allowlist of package mirrors could let them run.
 
 ## 10. Conclusion

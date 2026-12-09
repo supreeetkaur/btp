@@ -84,8 +84,7 @@ def main() -> None:
     if (BUILD / "figures").exists():
         shutil.rmtree(BUILD / "figures")
     shutil.copytree(HERE / "figures", BUILD / "figures")
-    html = (f"<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'><title>Reversibility-first oversight "
-            f"for coding agents</title><style>{CSS}</style></head><body>{body}</body></html>")
+    html = (f"<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'><title>Reversibility-First Oversight for LLM Coding Agents: Effect-Based Action Review, Verified Snapshot Rollback and Container Isolation over the Model Context Protocol</title><style>{CSS}</style></head><body>{body}</body></html>")
     (BUILD / "report.html").write_text(html)
     (BUILD / "report.md").write_text(filled)
     chrome = next((c for c in CHROME if shutil.which(c) or Path(c).exists()), None)
