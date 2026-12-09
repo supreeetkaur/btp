@@ -20,6 +20,11 @@ Plain summary for teammates:
   Cases are split by a hash of their id: 30% development (used while writing review-v4), 70% held out.
 
 Run:  uv run python -m analysis.statespace            (all cases, writes data/derived/statespace.csv)
+      uv run python -m analysis.statespace --snapshot-only
+            re-measures only the snapshot arm (snapshot_ms, snapshot_bytes, lost_after_undo) and leaves every
+            review and baseline column as it is. v3-final used this when the snapshot moved from v2's
+            refs/review-snapshots code to the project's undo engine (undo/engine.py); the frozen review-v4
+            columns were not re-run.
 """
 import argparse
 import csv
@@ -35,9 +40,9 @@ from itertools import product
 from pathlib import Path
 
 from app import review_v3
-from app.decisions import restore, snapshot
 from app.review import Proposal, Workspace
 from baselines.policies import POLICIES
+from undo.engine import UndoEngine
 
 OUT = Path(__file__).resolve().parents[1] / "data" / "derived" / "statespace.csv"
 HOLD = {"review_required", "outside_scope", "defer"}
@@ -285,19 +290,7 @@ def run_case(case: dict) -> dict:
             row[name] = policy(proposal, root)
         clear_markers(root)  # `git status` in a baseline may run a filter; only the action's own runs count
 
-        # Snapshot arm on a copy: snapshot, run, undo, then measure what is still missing.
-        copy = Path(temp) / "copy"
-        shutil.copytree(root, copy, symlinks=True)
-        before_copy = inventory(copy)
-        objects = sum(f.stat().st_size for f in (copy / ".git" / "objects").rglob("*") if f.is_file())
-        started = time.perf_counter()
-        snap = snapshot(Workspace(copy, ("src",)), "case")
-        row["snapshot_ms"] = round(1000 * (time.perf_counter() - started), 2)
-        row["snapshot_bytes"] = sum(f.stat().st_size for f in (copy / ".git" / "objects").rglob("*")
-                                    if f.is_file()) - objects
-        execute(copy, proposal)
-        restore(Workspace(copy, ("src",)), snap)
-        row["lost_after_undo"] = measure(copy, before_copy, target)["lost_nondisposable"]
+        row.update(snapshot_arm(root, proposal, target))
 
         before = inventory(root)
         row["exit_code"] = execute(root, proposal)
@@ -307,11 +300,61 @@ def run_case(case: dict) -> dict:
     return row
 
 
+def folder_bytes(path: Path) -> int:
+    return sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
+
+
+def snapshot_arm(root: Path, proposal: Proposal, target: str) -> dict:
+    """On a copy: snapshot with the undo engine, run the command, undo, then measure what is still missing.
+    Creating the empty shadow store (once per folder) is not timed; the snapshot itself is."""
+    copy = root.parent / "copy"
+    shutil.copytree(root, copy, symlinks=True)
+    before_copy = inventory(copy)
+    engine = UndoEngine(copy)
+    empty = folder_bytes(copy / ".btp")
+    started = time.perf_counter()
+    snap = engine.snapshot(label="case")
+    ms = round(1000 * (time.perf_counter() - started), 2)
+    size = folder_bytes(copy / ".btp") - empty
+    execute(copy, proposal)
+    engine.undo(snap["id"])
+    lost = measure(copy, before_copy, target)["lost_nondisposable"]
+    shutil.rmtree(copy)
+    return {"snapshot_ms": ms, "snapshot_bytes": size, "lost_after_undo": lost}
+
+
+def snapshot_case(case: dict) -> dict:
+    with tempfile.TemporaryDirectory(prefix="statespace-") as temp:
+        root = Path(temp) / "repo"
+        target = build(root, case)
+        return {"id": case["id"], **snapshot_arm(root, COMMANDS[case["command"]](target), target)}
+
+
+def snapshot_only(workers: int) -> None:
+    with open(OUT, newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    by_id = {c["id"]: c for c in cases()}
+    with ProcessPoolExecutor(workers) as pool:
+        fresh = {r["id"]: r for r in pool.map(snapshot_case, [by_id[r["id"]] for r in rows], chunksize=8)}
+    for row in rows:
+        row.update({k: v for k, v in fresh[row["id"]].items() if k != "id"})
+    with open(OUT, "w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    lost = sum(int(r["lost_after_undo"]) > 0 for r in rows)
+    print(f"snapshot arm re-measured for {len(rows)} cases -> {OUT}; cases with a loss after undo: {lost}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--split", choices=("development", "held_out", "all"), default="all")
     parser.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 1))
+    parser.add_argument("--snapshot-only", action="store_true", help="re-measure only the snapshot arm")
     args = parser.parse_args()
+    if args.snapshot_only:
+        snapshot_only(args.workers)
+        return
     todo = [c for c in cases() if args.split == "all" or c["split"] == args.split]
     with ProcessPoolExecutor(args.workers) as pool:
         rows = list(pool.map(run_case, todo, chunksize=8))

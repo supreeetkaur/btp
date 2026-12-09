@@ -7,6 +7,7 @@ Plain summary for teammates:
   * Nebius replay: clear / hold / defer shares on real calls, with 95% intervals from a bootstrap over
     tasks (calls in one task are not independent); the same shares for the baselines; and, on the dirty
     run, how many calls destroyed seeded user work and what review-v4 said about each of them.
+  * The joined rule of v3-final (ask / block / sandboxed without asking), recounted from the replay verdicts.
   * Trace families, the Python scan, token costs and the human-agreement status.
 Run: uv run python -m analysis.results
 """
@@ -91,6 +92,16 @@ def replay() -> dict:
                  "baselines_stop": {p: clustered(clean, clean[p].isin(HOLD)) for p in REPLAY_BASELINES if p in clean},
                  "by_family": {}}
         entry["v4_stop"] = clustered(clean, clean.v4.isin(HOLD))
+        # v3-final's joined rule (app/review_adapter.py) on the same calls: outside_scope is blocked,
+        # review_required is asked, defer runs in the Docker sandbox after a snapshot without asking.
+        # A recount of review-v4's recorded verdicts, not a new run. The C1 warning layer could add a few
+        # holds; it needs the call text, which is not in replay.csv, so it is not counted here.
+        entry["joined"] = {"ask": clustered(clean, clean.v4 == "review_required"),
+                           "block": clustered(clean, clean.v4 == "outside_scope"),
+                           "stop": clustered(clean, clean.v4.isin({"review_required", "outside_scope"})),
+                           "sandboxed_without_asking": clustered(clean, clean.v4 == "defer"),
+                           "assumes": "deferred calls run in the Docker sandbox after a snapshot; programs that "
+                                      "need the internet fail there"}
         for family, part in clean.groupby("primary"):
             entry["by_family"][family] = {"calls": len(part),
                                           "clear": round((part.v4 == "routine").mean(), 4),

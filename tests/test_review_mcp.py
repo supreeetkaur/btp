@@ -50,8 +50,14 @@ class McpTests(unittest.IsolatedAsyncioTestCase):
             self.assertTrue(approved["snapshot_id"])
             subprocess.run(["git", "restore", "--", "src/mixed.txt"], cwd=work, check=True)  # the host runs it
             self.assertNotEqual((work / "src/mixed.txt").read_bytes(), before)
-            await session.call_tool("undo_action", {"snapshot_id": approved["snapshot_id"]})
+            staged = subprocess.run(["git", "ls-files", "--stage"], cwd=work, capture_output=True).stdout
+            subprocess.run(["git", "add", "--", "src/mixed.txt"], cwd=work, check=True)   # and the staging area
+            undone = (await session.call_tool("undo_action", {"snapshot_id": approved["snapshot_id"]})).structuredContent
+            self.assertTrue(undone["verified"])
+            self.assertIn("src/mixed.txt", undone["restored_paths"])
             self.assertEqual((work / "src/mixed.txt").read_bytes(), before)
+            self.assertEqual(subprocess.run(["git", "ls-files", "--stage"], cwd=work, capture_output=True).stdout,
+                             staged)
 
             again = await session.call_tool("approve_action", {"review_id": held["review_id"]})
             self.assertTrue(again.isError)  # one decision per review

@@ -42,8 +42,11 @@ class UndoError(RuntimeError):
 
 
 class UndoEngine:
-    def __init__(self, folder):
+    def __init__(self, folder, keep_out=()):
+        """keep_out: workspace-relative files that snapshots must never hold or restore (for example a
+        decision log kept inside the folder: an undo must not roll the log back)."""
         self.root = Path(folder).expanduser().resolve()
+        self.keep_out = tuple(str(k).strip("/") for k in keep_out if str(k).strip("/"))
         if not self.root.is_dir():
             raise UndoError(f"not a folder: {self.root}")
         self.meta = self.root / ".btp"
@@ -56,11 +59,18 @@ class UndoEngine:
             (self.gitdir / "info").mkdir(exist_ok=True)
             (self.gitdir / "info" / "exclude").write_text(".btp/\n.git/\n", encoding="utf-8")
             own = self.root / ".git" / "info"            # hide .btp/ from the project's own git status
-            if own.is_dir():
+            if own.parent.is_dir():                      # (and from git clean / stash -u / add -A)
+                own.mkdir(exist_ok=True)
                 ex = own / "exclude"
                 text = ex.read_text(encoding="utf-8") if ex.exists() else ""
                 if ".btp/" not in text.split():
                     ex.write_text(text + ("" if text.endswith("\n") or not text else "\n") + ".btp/\n", encoding="utf-8")
+        if self.keep_out:
+            ex = self.gitdir / "info" / "exclude"
+            lines = ex.read_text(encoding="utf-8").split("\n")
+            extra = [f"/{k}" for k in self.keep_out if f"/{k}" not in lines]
+            if extra:
+                ex.write_text("\n".join(lines).rstrip("\n") + "\n" + "\n".join(extra) + "\n", encoding="utf-8")
 
     # ------------------------------------------------------------ git helpers
     def _git(self, *args, plain=False, input_=None):
@@ -78,7 +88,7 @@ class UndoEngine:
         ignored = self._git("ls-files", "-o", "-i", "--exclude-standard", "--directory", "-z").split("\0")
         small = []
         for rel in ignored:
-            if not rel or rel.startswith(SKIP_DIRS):
+            if not rel or rel.startswith(SKIP_DIRS) or any(rel == k or rel.startswith(k + "/") for k in self.keep_out):
                 continue
             if rel.endswith("/"):               # an ignored folder: keep it if it is small and not rebuildable
                 small += self._small_dir(rel)
@@ -121,8 +131,10 @@ class UndoEngine:
         msg = json.dumps({"label": label[:200], "action": (action or "")[:500]})
         commit = self._git("commit-tree", tree, "-m", msg).strip()
         self._git("update-ref", f"refs/btp/snap/{snap_id}", commit)
+        staged = self._save_index(snap_id)
         entry = {"id": snap_id, "ts": time.time(), "label": label[:200], "action": (action or "")[:500],
-                 "tree": tree, "files": len(self._files_in(tree)), "ms": round(1000 * (time.time() - t0), 1)}
+                 "tree": tree, "files": len(self._files_in(tree)), "staged_entries": staged,
+                 "ms": round(1000 * (time.time() - t0), 1)}
         self._log({"event": "snapshot", **entry})
         return entry
 
@@ -174,14 +186,85 @@ class UndoEngine:
                 parent = parent.parent
         self._git("read-tree", target_tree)
         self._git("checkout-index", "-a", "-f")
+        index_ok = self._restore_index(snap_id)          # None: no saved staging area (not a Git project)
         after_tree = self._stage_all()
-        ok = after_tree == target_tree
+        ok = after_tree == target_tree and index_ok is not False
         res = {"event": "undo", "id": snap_id, "ts": time.time(), "verified": ok, "redo_id": before["id"],
-               "restored_files": len(wanted), "removed_files": len(current - wanted)}
+               "restored_files": len(wanted), "removed_files": len(current - wanted), "index_restored": index_ok}
         self._log(res)
         if not ok:
             res["problem"] = [f"{s} {f}" for s, f in self._diff_trees(target_tree, after_tree)][:20]
         return res
+
+    # ------------------------------------------------------------ the project's own staging area
+    # A snapshot of the files alone does not bring back what was staged (`git add`) in the project's own
+    # repository. We save its index listing (git ls-files --stage) and copy every staged version that HEAD
+    # does not hold into the shadow store; undo writes those versions back and resets the index to the
+    # listing (git update-index --index-info). Hooks are switched off while we do this.
+    def _project_git(self, *args, input_=None):
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        env["GIT_OPTIONAL_LOCKS"] = "0"
+        r = subprocess.run(["git", "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", *args],
+                           cwd=self.root, env=env, capture_output=True, input=input_)
+        if r.returncode != 0:
+            raise UndoError(f"git {' '.join(args[:2])} failed in the project: {r.stderr.decode(errors='replace')[:300]}")
+        return r.stdout
+
+    def _shadow_bytes(self, *args, input_=None):
+        r = subprocess.run(["git", "--git-dir", str(self.gitdir), *args], cwd=self.root, capture_output=True,
+                           input=input_)
+        if r.returncode != 0:
+            raise UndoError(f"git {' '.join(args[:2])} failed: {r.stderr.decode(errors='replace')[:300]}")
+        return r.stdout
+
+    def _project_repo(self):
+        if not (self.root / ".git").is_dir():
+            return False
+        try:
+            return self._project_git("rev-parse", "--show-object-format").strip() == b"sha1"
+        except UndoError:
+            return False
+
+    def _save_index(self, snap_id):
+        if not self._project_repo():
+            return None
+        listing = self._project_git("ls-files", "--stage", "-z")
+        try:
+            head = {line.split()[2] for line in self._project_git("ls-tree", "-r", "HEAD").decode().splitlines()}
+        except UndoError:                                   # no commit yet
+            head = set()
+        rows, copied = [f"100644 blob {self._shadow_bytes('hash-object', '-w', '--stdin', input_=listing).decode().strip()}\tlisting"], set()
+        for record in filter(None, listing.split(b"\0")):
+            mode, oid, _stage = record.split(b"\t", 1)[0].decode().split()
+            if mode == "160000" or oid in head or oid in copied:
+                continue                                     # submodules, and versions HEAD already holds
+            content = self._project_git("cat-file", "blob", oid)
+            if self._shadow_bytes("hash-object", "-w", "--stdin", input_=content).decode().strip() != oid:
+                raise UndoError("could not copy a staged version into the snapshot store")
+            rows.append(f"100644 blob {oid}\tv{len(copied)}")
+            copied.add(oid)
+        tree = self._shadow_bytes("mktree", input_=("\n".join(rows) + "\n").encode()).decode().strip()
+        self._git("update-ref", f"refs/btp/index/{snap_id}", tree)
+        return listing.count(b"\0")
+
+    def _restore_index(self, snap_id):
+        try:
+            tree = self._git("rev-parse", "--verify", "-q", f"refs/btp/index/{snap_id}").strip()
+        except UndoError:
+            return None                                      # nothing saved for this snapshot
+        if not self._project_repo():
+            return None
+        listing = self._shadow_bytes("cat-file", "blob", f"{tree}:listing")
+        for line in self._shadow_bytes("ls-tree", tree).decode().splitlines():
+            _mode, _type, oid = line.split("\t")[0].split()
+            if line.endswith("\tlisting"):
+                continue
+            if subprocess.run(["git", "cat-file", "-e", oid], cwd=self.root, capture_output=True).returncode != 0:
+                self._project_git("hash-object", "-w", "--stdin", input_=self._shadow_bytes("cat-file", "blob", oid))
+        self._project_git("read-tree", "--empty")
+        if listing:                                          # NUL-separated, so any path name survives
+            self._project_git("update-index", "-z", "--index-info", input_=listing)
+        return self._project_git("ls-files", "--stage", "-z") == listing
 
     def _diff_trees(self, a, b):
         rows = self._git("diff-tree", "-r", "--name-status", "-z", a, b).split("\0")

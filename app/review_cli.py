@@ -35,6 +35,8 @@ class DecisionResult(BaseModel):
 class UndoResult(BaseModel):
     snapshot_id: str
     restored_paths: list[str]
+    verified: bool
+    redo_id: str
 
 
 def serve(session: Session) -> None:
@@ -66,7 +68,8 @@ def serve(session: Session) -> None:
 
     @server.tool(annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=True, openWorldHint=False))
     def undo_action(snapshot_id: str) -> UndoResult:
-        """Put back every file version saved in a snapshot (overwrites the current copies)."""
+        """Put the folder and the staging area back to the snapshot (overwrites the current copies). The
+        result says whether the restore was verified, and gives a redo_id to undo the undo."""
         return UndoResult(**session.undo(snapshot_id))
 
     server.run(transport="stdio")
