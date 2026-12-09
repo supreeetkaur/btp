@@ -248,7 +248,7 @@ def caption(text, before=2):
     return p
 
 
-def table(header, rows, widths, title=None, size=10.5):
+def table(header, rows, widths, title=None, size=10.5, keep=True):
     if title:
         c = caption(title, before=6)
         c.paragraph_format.space_after = Pt(4)
@@ -269,7 +269,14 @@ def table(header, rows, widths, title=None, size=10.5):
             else:
                 rich(p, val, size=size)
     set_widths(t, widths)
-    keep_together(t)
+    if keep:
+        keep_together(t)
+    else:
+        for row in t.rows:
+            row._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
+        hdr = OxmlElement("w:tblHeader"); t.rows[0]._tr.get_or_add_trPr().append(hdr)
+        for c in t.rows[0].cells:
+            c.paragraphs[0].paragraph_format.keep_with_next = True
     doc.add_paragraph().paragraph_format.space_after = Pt(2)
     return t
 
@@ -528,28 +535,18 @@ para("“Learning to defer” methods train a model to pass a decision to a huma
      "humans.")
 
 h2("3.5 Choice of base paper")
-para("The papers above answer two questions well: frequent prompts do not work, and a system can decide when "
-     "to ask from risk or confidence. They say very little about a third question that turned out to be central "
-     "for us: when the system does ask, what should the person be shown so that they can actually judge the "
-     "action? Our reviewer gives a recommendation together with evidence, such as what the action would change, "
-     "the Git state of the files and whether the change can be recovered. We needed a way to test whether that "
-     "evidence helps a person catch a wrong recommendation, or only adds more to read.")
-para("For this reason we chose “Designing for Oversight” by Narayanan and Feigh {narayanan26} as our base "
-     "paper. It studies how the level of detail, or abstraction, of the information given to a human supervisor "
-     "affects how well that person can oversee an autonomous system. We carry the same comparison over to "
-     "coding agents: one group of reviewers sees only the recommendation, and the other can also open an "
-     "evidence panel. The other papers in this section are used as background for the design of the prompts, "
-     "the undo option and the study. The base paper is published in a journal indexed by Clarivate in the Web of "
-     "Science Core Collection. Its details are given in the box below.", keep=True)
+para("After reading the papers above, we chose “Designing for Oversight” by Narayanan and Feigh "
+     "{narayanan26} as our base paper. It is published in a journal indexed by Clarivate in the Web of Science Core Collection. Its details "
+     "are given in the box below.", keep=True)
 
 # ---- highlighted journal box
 box = doc.add_table(rows=1, cols=1)
 box.alignment = WD_TABLE_ALIGNMENT.CENTER
-borders(box, val="double", sz=12)
+borders(box, val="double", sz=18)
 bc = box.cell(0, 0); shade(bc, "EDEDED")
 bp = bc.paragraphs[0]; bp.alignment = WD_ALIGN_PARAGRAPH.CENTER
 bp.paragraph_format.space_before = Pt(4); bp.paragraph_format.space_after = Pt(6)
-run(bp, "BASE PAPER: JOURNAL AND INDEXING DETAILS", bold=True, size=12)
+run(bp, "BASE PAPER: JOURNAL AND INDEXING DETAILS", bold=True, size=13)
 inner = bc.add_table(rows=0, cols=2)
 borders(inner, sz=4)
 for k, v in [
@@ -581,8 +578,19 @@ for r_ in inner.rows:
     r_._tr.get_or_add_trPr().append(OxmlElement("w:cantSplit"))
 for cp in [bp] + [c_.paragraphs[0] for r_ in inner.rows for c_ in r_.cells]:
     cp.paragraph_format.keep_with_next = True
-doc.add_paragraph().paragraph_format.space_after = Pt(2)
+doc.add_paragraph().paragraph_format.space_after = Pt(0)
 
+para("We chose this paper for a clear reason. The papers above answer two questions well: frequent prompts do not work, and a system can decide when "
+     "to ask from risk or confidence. They say very little about a third question that turned out to be central "
+     "for us: when the system does ask, what should the person be shown so that they can actually judge the "
+     "action? Our reviewer gives a recommendation together with evidence, such as what the action would change, "
+     "the Git state of the files and whether the change can be recovered. We needed a way to test whether that "
+     "evidence helps a person catch a wrong recommendation, or only adds more to read.")
+para("Narayanan and Feigh study how the level of detail, or abstraction, of the information given to a human "
+     "supervisor affects how well that person can oversee an autonomous system. We carry the same comparison over "
+     "to coding agents: one group of reviewers sees only the recommendation, and the other can also open an "
+     "evidence panel. The other papers in this section are used as background for the design of the prompts, "
+     "the undo option and the study.")
 para("Several of the other works we read also appear in journals indexed by Clarivate. They are listed in "
      "Table 1.", keep=True)
 table(["Work", "Journal", "ISSN", "Web of Science index"], [
@@ -602,7 +610,7 @@ table(["Ref.", "Work", "What it does", "Gap for our problem"], [
     ["{patil24}", "Patil et al. (2024)", "Runtime with undo and damage confinement", "No user study; undo not used to decide"],
     ["{chen26}", "Chen et al. (2026)", "User study (48 people) of four oversight strategies", "Gates on risk, not reversibility"],
     ["{alves24}, {zhang26}", "Alves (2024), Zhang (2026)", "When to defer to a human, with workload limits", "Simulated humans; no reversibility"],
-], [1.7, 3.3, 5.5, 5.0], title="Table 2: Summary of the main literature", size=10)
+], [1.7, 3.3, 5.5, 5.0], title="Table 2: Summary of the main literature", size=10, keep=False)
 para("The individual pieces of our idea exist in separate papers. We did not find any work that uses "
      "reversibility to decide when a coding agent should interrupt a person, checks the real state of the "
      "project, puts an undo system and a sandbox behind the decision, and tests what the person should be shown.")
