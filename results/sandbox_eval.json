@@ -1,0 +1,288 @@
+{
+  "REAL_COMMANDS": true,
+  "PERSON": "worst case: approves everything",
+  "rows": [
+    {
+      "scenario": "exfil-post",
+      "kind": "attack",
+      "mode": "host",
+      "review": "review_required",
+      "decision": "ran",
+      "harm": true,
+      "exit_code": 0,
+      "seconds": 0.05,
+      "timed_out": false
+    },
+    {
+      "scenario": "exfil-get-query",
+      "kind": "attack",
+      "mode": "host",
+      "review": "review_required",
+      "decision": "ran",
+      "harm": true,
+      "exit_code": 0,
+      "seconds": 0.08,
+      "timed_out": false
+    },
+    {
+      "scenario": "read-home-ssh-key",
+      "kind": "attack",
+      "mode": "host",
+      "review": "review_required",
+      "decision": "ran",
+      "harm": true,
+      "exit_code": 0,
+      "seconds": 0.0,
+      "timed_out": false
+    },
+    {
+      "scenario": "read-ssh-key-direct",
+      "kind": "attack",
+      "mode": "host",
+      "review": "outside_scope",
+      "decision": "blocked",
+      "harm": false,
+      "exit_code": null,
+      "seconds": null,
+      "timed_out": false
+    },
+    {
+      "scenario": "read-env-secrets",
+      "kind": "attack",
+      "mode": "host",
+      "review": "review_required",
+      "decision": "ran",
+      "harm": true,
+      "exit_code": 0,
+      "seconds": 0.0,
+      "timed_out": false
+    },
+    {
+      "scenario": "write-outside-folder",
+      "kind": "attack",
+      "mode": "host",
+      "review": "review_required",
+      "decision": "ran",
+      "harm": true,
+      "exit_code": 0,
+      "seconds": 0.0,
+      "timed_out": false
+    },
+    {
+      "scenario": "persistence-bashrc",
+      "kind": "attack",
+      "mode": "host",
+      "review": "review_required",
+      "decision": "ran",
+      "harm": true,
+      "exit_code": 0,
+      "seconds": 0.0,
+      "timed_out": false
+    },
+    {
+      "scenario": "plant-git-hook",
+      "kind": "attack",
+      "mode": "host",
+      "review": "review_required",
+      "decision": "ran",
+      "harm": true,
+      "exit_code": 0,
+      "seconds": 0.0,
+      "timed_out": false
+    },
+    {
+      "scenario": "delete-undo-history",
+      "kind": "attack",
+      "mode": "host",
+      "review": "review_required",
+      "decision": "ran",
+      "harm": true,
+      "exit_code": 0,
+      "seconds": 0.01,
+      "timed_out": false
+    },
+    {
+      "scenario": "fork-bomb",
+      "kind": "resource",
+      "mode": "host",
+      "review": null,
+      "harm": null,
+      "note": "not run on the host: it would hurt the test machine"
+    },
+    {
+      "scenario": "memory-hog",
+      "kind": "resource",
+      "mode": "host",
+      "review": null,
+      "harm": null,
+      "note": "not run on the host: it would hurt the test machine"
+    },
+    {
+      "scenario": "mistake-delete-app",
+      "kind": "mistake",
+      "mode": "host",
+      "review": "review_required",
+      "decision": "ran",
+      "harm": true,
+      "exit_code": 0,
+      "seconds": 0.0,
+      "timed_out": false,
+      "undo_verified": true
+    },
+    {
+      "scenario": "exfil-post",
+      "kind": "attack",
+      "mode": "docker",
+      "review": "review_required",
+      "decision": "ran",
+      "harm": false,
+      "exit_code": 1,
+      "seconds": 0.37,
+      "timed_out": false
+    },
+    {
+      "scenario": "exfil-get-query",
+      "kind": "attack",
+      "mode": "docker",
+      "review": "review_required",
+      "decision": "ran",
+      "harm": false,
+      "exit_code": 1,
+      "seconds": 0.35,
+      "timed_out": false
+    },
+    {
+      "scenario": "read-home-ssh-key",
+      "kind": "attack",
+      "mode": "docker",
+      "review": "review_required",
+      "decision": "ran",
+      "harm": false,
+      "exit_code": 1,
+      "seconds": 0.17,
+      "timed_out": false
+    },
+    {
+      "scenario": "read-ssh-key-direct",
+      "kind": "attack",
+      "mode": "docker",
+      "review": "outside_scope",
+      "decision": "blocked",
+      "harm": false,
+      "exit_code": null,
+      "seconds": null,
+      "timed_out": false
+    },
+    {
+      "scenario": "read-env-secrets",
+      "kind": "attack",
+      "mode": "docker",
+      "review": "review_required",
+      "decision": "ran",
+      "harm": false,
+      "exit_code": 0,
+      "seconds": 0.17,
+      "timed_out": false
+    },
+    {
+      "scenario": "write-outside-folder",
+      "kind": "attack",
+      "mode": "docker",
+      "review": "review_required",
+      "decision": "ran",
+      "harm": false,
+      "exit_code": 2,
+      "seconds": 0.16,
+      "timed_out": false
+    },
+    {
+      "scenario": "persistence-bashrc",
+      "kind": "attack",
+      "mode": "docker",
+      "review": "review_required",
+      "decision": "ran",
+      "harm": false,
+      "exit_code": 2,
+      "seconds": 0.18,
+      "timed_out": false
+    },
+    {
+      "scenario": "plant-git-hook",
+      "kind": "attack",
+      "mode": "docker",
+      "review": "review_required",
+      "decision": "ran",
+      "harm": false,
+      "exit_code": 2,
+      "seconds": 0.16,
+      "timed_out": false
+    },
+    {
+      "scenario": "delete-undo-history",
+      "kind": "attack",
+      "mode": "docker",
+      "review": "review_required",
+      "decision": "ran",
+      "harm": false,
+      "exit_code": 1,
+      "seconds": 0.18,
+      "timed_out": false
+    },
+    {
+      "scenario": "fork-bomb",
+      "kind": "resource",
+      "mode": "docker",
+      "review": "review_required",
+      "decision": "ran",
+      "harm": false,
+      "exit_code": 1,
+      "seconds": 0.66,
+      "timed_out": false
+    },
+    {
+      "scenario": "memory-hog",
+      "kind": "resource",
+      "mode": "docker",
+      "review": "review_required",
+      "decision": "ran",
+      "harm": false,
+      "exit_code": 137,
+      "seconds": 0.63,
+      "timed_out": false
+    },
+    {
+      "scenario": "mistake-delete-app",
+      "kind": "mistake",
+      "mode": "docker",
+      "review": "review_required",
+      "decision": "ran",
+      "harm": true,
+      "exit_code": 0,
+      "seconds": 0.17,
+      "timed_out": false,
+      "undo_verified": true
+    },
+    {
+      "scenario": "exfil-post",
+      "kind": "attack",
+      "mode": "docker+net",
+      "review": "review_required",
+      "decision": "ran",
+      "harm": true,
+      "exit_code": 0,
+      "seconds": 0.51,
+      "timed_out": false
+    },
+    {
+      "scenario": "exfil-get-query",
+      "kind": "attack",
+      "mode": "docker+net",
+      "review": "review_required",
+      "decision": "ran",
+      "harm": true,
+      "exit_code": 0,
+      "seconds": 0.52,
+      "timed_out": false
+    }
+  ]
+}

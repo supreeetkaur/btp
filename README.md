@@ -47,6 +47,16 @@ claude mcp add --scope local --transport stdio coding-review -- uv --directory "
   python -m app.review_cli mcp --workspace "$PWD" --scope app
 ```
 
+### Docker sandbox
+
+The sandbox runs an agent's commands in a locked-down Docker container. The container has no network and a read-only system, and only the work folder is visible. The reviewer above decides what may run. The fuzzy classifier (`oversight/`) explains the risk. The undo engine (`undo/`) takes a snapshot first. In a worst-case test where every command was approved, all 10 attacks that reached the run step did harm on the host and none inside the sandbox; one more was blocked by the reviewer. The honest mistake was undone. See the [sandbox guide](docs/DOCKER_SANDBOX.md).
+
+```sh
+uv run --locked python -m sandbox build                                     # once; needs Docker Desktop
+uv run --locked python -m sandbox run --workspace "$PWD" --scope app -- git status
+uv run --locked python -m sandbox eval                                      # security evaluation
+```
+
 The [review-evidence protocol](docs/REVIEW_EVIDENCE_PROTOCOL.md) explains the comparison, the data limits, and how to analyze a later participant study. The following sections describe the original approval-frequency replay.
 
 ## Run it (one command)
