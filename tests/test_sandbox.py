@@ -112,7 +112,7 @@ class DockerArguments(unittest.TestCase):
     """The isolation flags themselves, checked without starting a container."""
 
     def test_locked_down_flags_and_protected_paths(self):
-        root = make_repo()
+        root = make_repo().resolve()        # macOS: /var is a link to /private/var, the sandbox uses the real path
         self.addCleanup(shutil.rmtree, root, ignore_errors=True)
         (root / ".btp").mkdir()
         args = D.DockerSandbox(root).docker_args("x")
