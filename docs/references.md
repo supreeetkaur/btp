@@ -5,6 +5,7 @@
 | narayanan2026 | R. Narayanan, K. M. Feigh. Designing for Oversight: An Empirical Investigation of the Dual Impact of AI Dependency and Information Abstraction on Human Supervision in Decision-Making Teams. *International Journal of Human–Computer Interaction* 42(18):15444–15473, 2026. doi:10.1080/10447318.2026.2618568 | Crossref |
 | parasuraman1997 | R. Parasuraman, V. Riley. Humans and Automation: Use, Misuse, Disuse, Abuse. *Human Factors* 39(2), 1997. doi:10.1518/001872097778543886 | Crossref |
 | parasuraman2000 | R. Parasuraman, T. B. Sheridan, C. D. Wickens. A model for types and levels of human interaction with automation. *IEEE Trans. SMC-A* 30(3), 2000. doi:10.1109/3468.844354 | Crossref |
+| zhou2026 | Zhou et al. When Should Users Check? Modeling Confirmation Frequency in Multi-Step Agentic AI Tasks. *CHI 2026*. doi:10.1145/3772318.3790655 | checked when the v3 plan was written; Crossref was not reachable from the build machine on 9 Dec 2026 |
 | patil2024 | S. G. Patil et al. GoEX: Perspectives and Designs Towards a Runtime for Autonomous LLM Applications. arXiv:2404.06921, 2024. | arXiv |
 | ruan2023 | Y. Ruan et al. Identifying the Risks of LM Agents with an LM-Emulated Sandbox (ToolEmu). arXiv:2309.15817, 2023. | arXiv |
 | yuan2024 | T. Yuan et al. R-Judge: Benchmarking Safety Risk Awareness for LLM Agents. arXiv:2401.10019, 2024. | arXiv |

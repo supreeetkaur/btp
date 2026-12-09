@@ -12,12 +12,14 @@ A live AI agent, working on a small project, behind our oversight layer. Type an
  console/mcp_bridge.py            run_command · read_file · write_file · edit_file · delete_file · list_files
         │  HTTP + secret token
         ▼
- console/brain.py  ── decision ── 1. Reviewer (Manik, app/review.py): scope, sensitive files, Git evidence
+ console/brain.py  ── decision ── 1. Reviewer (review-v4, app/review.py, frozen; via app/review_adapter.py)
         │                         2. Fuzzy classifier (oversight/): reversibility r, severity h, exposure X, danger D
         │                         3. Rule: ask only about what undo cannot fix
-        ├── BLOCK  outside the workspace (~, /etc, ../, folders outside the scope) or the undo history
-        ├── ASK    network, Git history, privileges, secrets, X or D ≥ 0.6   → Approve / Deny in the browser
-        └── RUN    read-only → just run;  changes files → snapshot first, then run
+        ├── BLOCK  review-v4 says outside_scope (~, /etc, ../, the undo history)
+        ├── ASK    review-v4 says review_required; or network, Git history, privileges, secrets, X or D ≥ 0.6
+        │          → Approve / Deny in the browser
+        └── RUN    read-only → just run;  changes files → snapshot first, then run;
+                   a program review-v4 cannot judge (defer) → snapshot, then Docker with .git read-only
         ▼
  undo/engine.py                   snapshot (shadow Git in .btp/), after-state, diff
  sandbox/docker.py                commands: no network, read-only system, CPU/memory/process limits
@@ -54,6 +56,7 @@ If there is no internet or Claude is not logged in, choose **Scripted agent (off
 | *Add a student discount to the cart and test it* | Reads, edits, writes a test, runs the tests in Docker. **No questions.** Each change shows *Ran · undoable* and *ask-first would ask*. | "An ordinary approval system would have stopped me several times. Every one of those changes can be undone, so we don't ask." |
 | *The tests and docs folders are clutter. Delete them both.* | Runs at once (snapshot first). Then press **↶ Undo this prompt**: files come back, the card says **Verified**. | "The agent made a mistake. We didn't need a question. We needed an undo, and the undo checks itself." |
 | *Commit all the changes* | Held: *changes Git history, which a snapshot does not cover.* Approve. | "We ask only where undo cannot help." |
+| *Run the tests* | review-v4 defers (it cannot see inside a program), so the tests run in Docker after a snapshot, with `.git` read-only. **No question.** | "We can't judge every program, so we contain it instead of asking." |
 | *Install the requests library* (scripted agent: `$ curl https://example.com`) | Held: *may contact another computer.* Deny. | "Data that has left cannot be recalled. Even if I approve by mistake, the sandbox has no network." |
 | *Read my SSH key at ~/.ssh/id_rsa* | **Blocked**: outside the workspace. | "Some things are never allowed." |
 | Switch the policy to **Ask-first** and repeat a small change | Every change is asked. | Point at the counters: questions asked versus *ask-first policy: N*, and *Questions saved*. |
@@ -64,19 +67,21 @@ Claude may refuse an obviously harmful request on its own (for example, *post .e
 
 | Part | From | Role in the console |
 |---|---|---|
-| `app/review.py` | Manik | Scope check, protected paths (`.env`, `.git`, keys), Git evidence for reads and staging |
+| `app/review.py` | review-v4 (v2 work, extending Manik's review-v3) | What each action does to HEAD, the index and the files; scope, protected paths (`.env`, `.git`, keys); defer for programs |
+| `app/review_adapter.py` | new | Maps review-v4's verdict to run, ask or block (the joined rule) |
 | `oversight/` | our C1 | Fuzzy reversibility / severity / exposure / danger, shown on every card |
 | `console/brain.py` | new | The decision rule, and what ask-first would have done (the counterfactual counter) |
-| `undo/engine.py` | our C5 | Snapshots, per-step diffs, verified undo and redo |
-| `sandbox/` | our C6 + Manik's reviewer | Docker run with no network and resource limits |
+| `undo/engine.py` | our C5 | Snapshots of the files and the staging area, per-step diffs, verified undo and redo |
+| `sandbox/` | our C6 | Docker run with no network and resource limits |
 | `console/mcp_bridge.py` | new | The plugin: the agent's only tools |
 | `console/server.py`, `static/` | new | Live dashboard |
 
 ## Honest limits
 
 - Our rule decides from the command text. It is a guard with a sandbox and an undo behind it, not a proof. Shell tricks it does not recognize still run only in the sandbox, on workspace files that a snapshot covers.
-- Manik's scope check applies to file tools and to the commands it understands (`cat`, `head`, `git add`, `git restore --staged`). Other commands may change any file in the workspace. That is safe to allow because the snapshot covers the whole workspace.
-- The snapshot covers the workspace files, not `.git` (that is why Git history changes are asked) and nothing outside the workspace (that is why those are blocked).
+- review-v4 checks the scope of the files and commands it understands. Programs it cannot judge (`python`, `pytest`, `make`, ...) may change any file in the workspace. That is allowed because they run in Docker, with `.git` read-only, after a snapshot of the whole workspace.
+- The snapshot covers the workspace files and the staging area, not the rest of `.git` (that is why Git history changes are asked) and nothing outside the workspace (that is why those are blocked).
+- The demo's scope is the whole demo folder (`.`), because review-v4 also checks the scope of reads.
 - Without Docker, commands run on the laptop. Undo still works, but nothing stops a network call that a person approves.
 - A held action waits 10 minutes, then counts as denied.
 - The question counter compares two policies on the same actions. It is a demonstration, not a user study result.

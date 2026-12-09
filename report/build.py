@@ -61,6 +61,7 @@ body { font-family: Georgia, 'Times New Roman', serif; font-size: 10.5pt; line-h
 h1 { font-family: Helvetica, Arial, sans-serif; font-size: 20pt; margin: 0 0 4pt; }
 h2 { font-family: Helvetica, Arial, sans-serif; font-size: 13.5pt; margin: 18pt 0 6pt; border-bottom: 1px solid #ddd; padding-bottom: 2pt; }
 h3 { font-family: Helvetica, Arial, sans-serif; font-size: 11pt; margin: 12pt 0 4pt; }
+h1, h2, h3 { page-break-after: avoid; break-after: avoid; }
 p, li { text-align: justify; hyphens: auto; }
 table { border-collapse: collapse; margin: 8pt 0; font-size: 9pt; width: 100%; page-break-inside: avoid; }
 th, td { border-bottom: 1px solid #e0e0e0; padding: 3pt 5pt; text-align: left; vertical-align: top; }
@@ -83,7 +84,7 @@ def main() -> None:
     if (BUILD / "figures").exists():
         shutil.rmtree(BUILD / "figures")
     shutil.copytree(HERE / "figures", BUILD / "figures")
-    html = (f"<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'><title>Reversibility-first review "
+    html = (f"<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'><title>Reversibility-first oversight "
             f"for coding agents</title><style>{CSS}</style></head><body>{body}</body></html>")
     (BUILD / "report.html").write_text(html)
     (BUILD / "report.md").write_text(filled)
