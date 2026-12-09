@@ -45,6 +45,8 @@ uv run --locked --extra mcp python -m console --fresh
 
 Open http://127.0.0.1:8003. `--fresh` re-creates the demo project (`~/btp-demo-shop`: a small shop with a cart, tests, docs and a **fake** `.env`). The **Reset demo** button does the same while the console runs. Only a folder with the `.btp-demo` marker can be reset.
 
+**See the back end.** In a second terminal, run `uv run python -m console.trace`. It prints every action as it happens, layer by layer, with the file that decides each step (MCP bridge → `app/review.py` → `oversight/classifier_v2.py` → `console/brain.py` → `undo/engine.py` → `sandbox/docker.py`), plus approvals and verified undos. It only reads `.btp/console_log.jsonl`. To watch the Docker containers appear and disappear, run `docker events --filter image=btp-sandbox --filter type=container` in a third terminal.
+
 Options: `--no-docker` (commands run on the laptop, snapshot and undo only; the page says so), `--model sonnet`, `--policy ask-first`, `--workspace <folder> --scope <folder>` for another practice folder (never a real project).
 
 If there is no internet or Claude is not logged in, choose **Scripted agent (offline)** in the Agent menu. It follows fixed plans for the suggested prompts and runs `$ <any command>` as typed. Its actions are real, its thinking is not, and the page labels it everywhere.

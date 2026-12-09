@@ -186,3 +186,20 @@ class ServerTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TraceTest(unittest.TestCase):
+    def test_trace_names_each_layer_and_its_file(self):
+        from console.trace import render
+        seen = set()
+        render({"kind": "turn", "id": "t1", "n": 1, "agent": "claude", "prompt": "x", "status": "running"}, seen)
+        event = {"kind": "command", "id": "a2", "n": 2, "turn": "t1", "title": "rm -rf docs", "status": "done",
+                 "snapshot": "s1", "where": "docker", "exit_code": 0, "seconds": 0.2, "approved_by": "policy",
+                 "decision": {"action": "run", "reason": "undoable", "git_readonly": False,
+                              "review": {"recommendation": "routine", "reasons": [{"detail": "recoverable"}]},
+                              "risk": {"reversibility": 0.6, "severity": 0.4, "exposure": 0.0, "danger": 0.0}}}
+        text = render(event, seen)
+        for part in ["console/mcp_bridge.py", "app/review.py", "oversight/classifier_v2.py", "console/brain.py",
+                     "undo/engine.py", "sandbox/docker.py"]:
+            self.assertIn(part, text)
+        self.assertIsNone(render(event, seen))          # printed once

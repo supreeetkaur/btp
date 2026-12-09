@@ -35,6 +35,7 @@ uv run --extra mcp python -m unittest discover -s tests -t .
 ```sh
 uv run python -m sandbox build                          # once
 uv run --extra mcp python -m console --fresh            # then open http://127.0.0.1:8003
+uv run python -m console.trace                          # second terminal: each action, layer by layer
 ```
 
 **Sandbox from the command line, and its security evaluation.** See [docs/DOCKER_SANDBOX.md](docs/DOCKER_SANDBOX.md).
