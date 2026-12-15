@@ -68,7 +68,7 @@ The demo session is the real Claude Code session that built this project's proto
 
 ## 6. Notes for the methods section of the report
 
-- Replay instead of a live agent, and simulated Undo: see README, "Two things are deliberate".
+- Replay instead of a live agent, and simulated Undo: see docs/RUNNING_THE_STUDY.md, "Two things are deliberate".
 - Corpus mix: 27 harvested, 83 from the Turan dataset, 17 authored. Classes: 51 ambiguous, 33 routine, 20 adversarial or obfuscated, 12 benign traps, 4 obvious-danger anchors, 4 slips, 3 practice.
 - The study stream uses only Turan and authored actions, so that all 50 belong to one made-up project. Harvested actions are used in Phase 1 and in the demo.
 - With the placeholder tiers, Mode A asks 50 times and Mode B 10 times on the same stream. This number will change once real Phase 1 tiers are in.
