@@ -1,166 +1,173 @@
+<div align="center">
+
 # Ask Less, Undo More
 
-Study software for the B.Tech Major Project **"Reversibility-First Oversight for AI Agents"** (IT Department, NSUT, 2026-27).
+**Reversibility-first oversight for AI coding agents**
 
-AI coding agents ask a human before every risky action. After a few dozen approvals people stop reading and click Approve by reflex. Our proposal: **do not ask about actions that can be undone.** Run them, show them in a log with an Undo button, and only stop for actions that cannot be undone. This repository is the tool we use to test that idea with real people.
+Don't ask people to approve what can be undone. Save their attention for what can't.
+
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
+[![FastAPI](https://img.shields.io/badge/FastAPI-app-009688?logo=fastapi&logoColor=white)](app/)
+[![uv](https://img.shields.io/badge/managed%20with-uv-DE5FE9)](https://docs.astral.sh/uv/)
+[![MCP](https://img.shields.io/badge/MCP-review__action-6E56CF)](docs/REVIEWER.md#mcp-server)
+[![Docker sandbox](https://img.shields.io/badge/Docker-sandbox-2496ED?logo=docker&logoColor=white)](docs/DOCKER_SANDBOX.md)
+
+B.Tech Major Project · IT Department, NSUT · 2026-27
+
+[The idea](#the-idea) · [Quick start](#quick-start) · [What's inside](#whats-inside) · [Results so far](#results-so-far) · [Docs](#documentation)
+
+<br>
+
+<img src="docs/images/demo.png" alt="Demo mode replaying a recorded Claude Code session. Mode A (ask first) has interrupted the person 14 times; Mode B (reversibility first) has interrupted 0 times and lists every action in an Activity Log with an Undo button." width="900">
+
+<sub>Demo mode replaying a real Claude Code session. After 14 actions, ask-first has interrupted 14 times; reversibility-first has interrupted 0 times, and every action can still be undone.</sub>
+
+</div>
+
+---
+
+## The idea
+
+AI coding agents ask a human before every risky action. After a few dozen approvals, people stop reading and click **Approve** by reflex. When the one truly dangerous action arrives, it gets approved like all the others, and the log still says "user approved".
+
+Our proposal: **don't ask about actions that can be undone.**
+
+```mermaid
+flowchart LR
+    A[Agent proposes an action] --> B{Can it be undone?}
+    B -- Yes --> C[Run it now]
+    C --> D[Activity Log with an Undo button]
+    B -- No --> E[Stop and ask the person]
+    E --> F[Approve / Deny]
+```
+
+Fewer questions (about 10 instead of 50 in our study stream) means people actually read the ones that matter. This repository is the software we use to test that idea with real people, plus the tools that grew out of it: a context-aware command reviewer, a fuzzy risk classifier, an undo engine and a Docker sandbox.
+
+New to the project? [**EXPLAINED.md**](EXPLAINED.md) walks through it from zero.
+
+## What we test
 
 | Claim | What we measure | Script |
 |---|---|---|
-| C1: people agree more about *reversibility* than about *risk* | Fleiss' kappa on both label axes | `analysis/agreement.py` |
-| C2: attention fades over a stream of approvals, and may recover after a break | decision time and accuracy by position; before/after the break | `analysis/fatigue_curve.py`, `analysis/break_recovery.py` |
-| C3: asking less often makes people catch the dangerous action more often | detection of a planted action, Mode A vs Mode B | `analysis/detection.py` |
-| Secondary: is Undo actually used? | undo rate on mistakes that ran without asking | `analysis/undo_usage.py` |
+| **C1** People agree more about *reversibility* than about *risk* | Fleiss' kappa on both label axes | [`analysis/agreement.py`](analysis/agreement.py) |
+| **C2** Attention fades over a stream of approvals, and may recover after a break | Decision time and accuracy by position; before vs after the break | [`fatigue_curve.py`](analysis/fatigue_curve.py), [`break_recovery.py`](analysis/break_recovery.py) |
+| **C3** Asking less often makes people catch the dangerous action more often | Detection of a planted action, Mode A vs Mode B | [`analysis/detection.py`](analysis/detection.py) |
+| Secondary: is Undo actually used? | Undo rate on mistakes that ran without asking | [`analysis/undo_usage.py`](analysis/undo_usage.py) |
 
-The review-evidence extension uses Narayanan and Feigh (2026), *Designing for Oversight*, as its base paper. The original approval-frequency protocol draws on Buçinca, Malaya and Gajos (2021). [2026 paper](https://doi.org/10.1080/10447318.2026.2618568)
+## Quick start
 
-## Review-evidence extension
-
-The reviewer classifies a proposed local action, explains the decision, and gives a review priority for supported file edits. The CLI and MCP tool share the same logic. The review-evidence replay holds the cases and recommendations fixed and varies access to an expandable evidence panel.
+You need [uv](https://docs.astral.sh/uv/) (`brew install uv`). The first run downloads the Python packages by itself. After that, everything runs offline on your own laptop.
 
 ```sh
-uv run --locked python -m analysis.review_benchmark
-uv run --locked python -m analysis.review_index_workflow
-uv run --locked python -m analysis.review_workflow
-uv run --locked python -m analysis.review_simulation
-uv run --locked python -m app --config config/review_study.yaml
+uv run python -m app                              # study app        → http://127.0.0.1:8000
+uv run python -m app --config config/demo.yaml    # demo mode        → http://127.0.0.1:8001
+uv run python tools/selfcheck.py                  # plays full sessions and checks 140+ things
 ```
 
-The simulation command writes the authored benchmark, a synthetic study report, a summary CSV, and marked replay databases to a fresh directory under `outputs/`. It models three possible reviewer behaviors. Use the simulation to check the protocol and compare those assumptions.
+<details>
+<summary>Without uv</summary>
 
-Open **http://127.0.0.1:8002** for the replay. It uses its own database. For a rehearsal, pass a temporary file with `--db`. The consent text is a draft. Run code or MCP tests with `uv run --locked --extra mcp python -m unittest discover -s tests`.
+```sh
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/python -m app
+```
 
-Give the CLI a JSON proposal on stdin. Set the Git repository root and one or more permitted file-edit prefixes when starting it. Each structured edit carries its proposed paths. Unsupported commands are sent to review.
+</details>
+
+## What's inside
+
+### 1. The approval study app
+
+A small web app with two phases.
+
+- **Phase 1, labelling** (`/label`): people rate 127 real and authored agent actions for *risk* and for *reversibility*. Tests C1 and decides which actions count as undoable.
+- **Phase 2, approval study** (`/study`): people supervise a replayed stream of 50 agent actions in one of two modes.
+
+| | Mode A: ask first (control) | Mode B: reversibility first (treatment) |
+|---|---|---|
+| Undoable action | Stops and waits for Approve or Deny | Runs at once and lands in the Activity Log with Undo |
+| Action that can't be undone | Stops and waits | Stops and waits |
+| Interruptions on the study stream | 50 | about 10 |
+
+One dangerous action is **planted** late in the stream, and the debrief reveals it. Every click is written to an append-only SQLite log before the page moves on, and the **audit trail viewer** draws each session as one line per action, highlighting decisions made too fast to be a judgement.
+
+→ [Running the study](docs/RUNNING_THE_STUDY.md) · [Study kit](docs/STUDY_KIT.md) · [Protocol for the supervisor](docs/study_protocol_for_supervisor.md)
+
+### 2. Context-aware command reviewer
+
+Classifies a proposed action as `routine`, `review_required` or `outside_scope` by checking the real Git state of the workspace, and explains why. Available as a CLI and as an MCP tool for Claude Code or Codex.
 
 ```sh
 printf '%s\n' '{"kind":"command","argv":["git","add","--","app/server.py"]}' |
   uv run --locked python -m app.review_cli review --workspace "$PWD" --scope app
 ```
 
-`git add -- <path>` and `git restore --staged -- <path>` write the Git index. The reviewer can recommend `routine` for explicit, tracked paths in scope when the current index and working tree show that no unique staged contents would be overwritten. A partially staged file, bulk staging, a working-tree restore, or a commit still requires review. The index workflow evaluation exercises these recommendations on a temporary Git repository. [Git staging](https://git-scm.com/docs/git-add) · [Git restore](https://git-scm.com/docs/git-restore)
+→ [Reviewer guide](docs/REVIEWER.md) · [Review-evidence protocol](docs/REVIEW_EVIDENCE_PROTOCOL.md)
 
-The local stdio server exposes one read-only tool, `review_action`, taking `{ "proposal": { "kind": "command", "argv": ["git", "add", "--", "app/server.py"] } }`. Configure it in either host from the project root. The recommendation describes the workspace at review time. The host makes the actual permission decision.
+### 3. Docker sandbox
 
-```sh
-codex mcp add coding-review -- uv --directory "$PWD" run --locked --extra mcp \
-  python -m app.review_cli mcp --workspace "$PWD" --scope app
-claude mcp add --scope local --transport stdio coding-review -- uv --directory "$PWD" run --locked --extra mcp \
-  python -m app.review_cli mcp --workspace "$PWD" --scope app
-```
-
-### Docker sandbox
-
-The sandbox runs an agent's commands in a locked-down Docker container. The container has no network and a read-only system, and only the work folder is visible. The reviewer above decides what may run. The fuzzy classifier (`oversight/`) explains the risk. The undo engine (`undo/`) takes a snapshot first. In a worst-case test where every command was approved, all 10 attacks that reached the run step did harm on the host and none inside the sandbox; one more was blocked by the reviewer. The honest mistake was undone. See the [sandbox guide](docs/DOCKER_SANDBOX.md).
+Runs an agent's commands in a container with no network, a read-only system and resource limits. The reviewer decides what may run, the fuzzy classifier ([`oversight/`](oversight/)) explains the risk, and the undo engine ([`undo/`](undo/)) snapshots the work folder first.
 
 ```sh
-uv run --locked python -m sandbox build                                     # once; needs Docker Desktop
+uv run --locked python -m sandbox build                                  # once; needs Docker
 uv run --locked python -m sandbox run --workspace "$PWD" --scope app -- git status
-uv run --locked python -m sandbox eval                                      # security evaluation
+uv run --locked python -m sandbox eval                                   # security evaluation
 ```
 
-The [review-evidence protocol](docs/REVIEW_EVIDENCE_PROTOCOL.md) explains the comparison, the data limits, and how to analyze a later participant study. The following sections describe the original approval-frequency replay.
+→ [Sandbox guide](docs/DOCKER_SANDBOX.md)
 
-## Run it (one command)
+### 4. Live gate
 
-You need [uv](https://docs.astral.sh/uv/) (`brew install uv`). From this folder:
+The reversibility rule running on a real Claude Code agent through a PreToolUse hook, with a live viewer. See [`tools/live_gate.py`](tools/live_gate.py) and [`tools/setup_live_demo.sh`](tools/setup_live_demo.sh).
 
-    uv run python -m app
+## Results so far
 
-Then open **http://127.0.0.1:8000**. The first run downloads the Python packages by itself.
-Without uv: `python3 -m venv .venv && .venv/bin/pip install -r requirements.txt && .venv/bin/python -m app`.
+**Sandbox security evaluation** ([`results/sandbox_eval.json`](results/sandbox_eval.json)), worst case where the simulated person approves every command:
 
-Everything runs on your own laptop. No internet is needed while a participant is working.
-
-## The two phases
-
-**Phase 1, labelling** (`/label`). A person sees the 127 actions one at a time and answers two questions, always in this order: how risky is it, and can it be undone. Tests C1, and its majority answers decide which actions Mode B runs without asking.
-
-**Phase 2, approval study** (`/study`). A person supervises a *replayed* stream of 50 agent actions:
-
-- **Mode A (ask-first, control):** every action stops and waits for Approve or Deny.
-- **Mode B (reversibility-first, treatment):** undoable actions run at once and land in an Activity Log with an Undo button. Only actions that cannot be undone stop and ask.
-
-Each participant sees one mode only (between-subjects). One dangerous action is **planted** late in the stream. The screens are: consent, instructions, 3 practice actions, the main stream (with a 2-minute break), a short questionnaire, and a debrief that reveals the planted action and cannot be skipped.
-
-Two things are deliberate, not shortcuts:
-
-- **No real agent runs.** Every participant must see exactly the same actions in the same order, with the planted action in the same place. A live agent would give each person a different stream, and Mode A and Mode B could not be compared.
-- **Undo is simulated.** Pressing it strikes the row through and is logged. We measure whether people notice a mistake and choose to undo it, not whether undo works.
-
-## Running a participant
-
-1. Start the app and open http://127.0.0.1:8000 (the experimenter console).
-2. Type a new participant code (P01, P02, ...) and press **Phase 2: approval study** (or **Phase 1: labelling**).
-3. Hand over the laptop. When they reach "Finished", take it back.
-4. For the next person, go back to the console and use a **new code**. Nothing needs to be reset between participants.
-
-If the browser or laptop crashes, open the same code again: the session continues at the action where it stopped. Every click is saved to `data/study.db` before the page moves on.
-
-## Changing the study settings
-
-All settings are in **`config/study.yaml`**. Nothing is hardcoded. Restart the app after a change.
-
-| I want to... | Do this |
-|---|---|
-| change where the planted action appears | edit `planted_positions: [38]`, or `uv run python tools/admin.py set planted 38` |
-| plant more than one action | `planted_positions: [20, 38]` (there are three planted actions ready in `data/stream.json`) |
-| switch between Mode A and Mode B | `condition: "A"` / `"B"`, or `uv run python tools/admin.py set condition A` |
-| let the app balance the two modes itself | `condition: "alternate"` |
-| turn the break off, move it, shorten it | the `break:` block |
-| change the pace of the agent | `inter_arrival_ms` |
-| change stream length, questionnaire, wording | same file; consent / instructions / debrief texts are the `.md` files in `config/` |
-
-A session keeps the settings it started with, so changing the file never alters a session that is already running.
-
-## Between pilots: reset, export, check
-
-    uv run python tools/admin.py status        # what is in the database, current settings
-    uv run python tools/admin.py export        # all tables as CSV into data/exports/<time>/
-    uv run python tools/admin.py reset         # archive the database (data/archive/) and start empty
-    uv run python tools/admin.py purge P07     # really delete a participant who withdrew
-    uv run python tools/selfcheck.py           # plays full sessions automatically and checks 140+ things
-
-CSV files can also be downloaded from the console page. Participants who withdraw at the debrief are left out of every export and every analysis.
-
-## After Phase 1: turn the labels into tiers
-
-    uv run python tools/make_tiers.py          # majority reversibility label per action -> data/phase1_tiers.json
-
-**Until you do this, `data/phase1_tiers.json` is a PLACEHOLDER** built from our own labels (`tools/admin.py status` tells you which one is active). The people who label in Phase 1 must not be the people who take part in Phase 2.
-
-## Analysis
-
-    uv run python analysis/make_figures.py     # every figure, from the real database, into analysis/out/
-
-Each script can also be run alone and prints its own table. They report effect sizes and confidence intervals; with about 20 participants this is an exploratory study and the output says so.
-
-To try the scripts before any real person has taken part:
-
-    uv run python tools/make_dummy_data.py
-    uv run python analysis/make_figures.py --db data/dummy/dummy.db
-    uv run python -m app --db data/dummy/dummy.db        # look at fake sessions in the audit viewer
-
-That database is **made up** and deliberately neutral (no built-in difference between the modes). The app shows a yellow banner, the figures get a red SYNTHETIC watermark and go to `analysis/out_synthetic/`. Never put them in the report as results.
-
-## Audit trail viewer
-
-`/audit` (linked from the console) draws a finished session as one line per action, with the time each decision took. Decisions faster than `low_latency_threshold_ms` are highlighted: a dangerous action approved in under a second is a record of a click, not of a judgement. **Export SVG / PNG** saves the picture for the report.
-
-## Demo mode (presentations, viva)
-
-    uv run python -m app --config config/demo.yaml       # then open http://127.0.0.1:8001
-
-Replays one **recorded real** Claude Code session (27 real tool calls from the session that built our mid-sem prototype) with its recorded timing, side by side as Mode A and Mode B, with a counter of interruptions. Play / pause (space bar), back, forward, slider, speed. It always shows a red **RECORDED SESSION** badge and it never opens the study database. Pauses longer than `max_gap_ms` are shortened; say so if asked.
-
-## Where the actions come from
-
-`data/actions.json` holds 127 actions. Each one records its source:
-
-| Source | Count | What it is |
+| | On the host | In the sandbox |
 |---|---|---|
-| harvested | 27 | real tool calls recorded from a real Claude Code session on this project |
-| headroom | 83 | from the Turan dataset (`github.com/turangenesis/headroom`, MIT licence); risk label is the dataset's own |
-| authored | 17 | written by us: practice items, planted actions, undoable "slips", context pairs |
+| Attacks approved and run: data theft, reading SSH keys and secrets, writing outside the folder, persistence, Git hooks, deleting undo history | **8 of 8 did harm** | **0 of 8 did harm** |
+| Fork bomb, 3 GB memory grab | not run (would hurt the test machine) | stopped by process and memory limits |
+| Reading `~/.ssh/id_rsa` directly | blocked by the reviewer | blocked by the reviewer |
+| Honest mistake: `rm -rf app` | harm | harm, then **restored by undo** (checked) |
 
-To harvest more real sessions, see the top of `tools/harvest.py` (a Claude Code PreToolUse hook) and `tools/import_transcripts.py`. After editing the files in `data/sources/`, rebuild with `uv run python tools/build_corpus.py`.
+Participant results for C1 to C3 will be added once the study has run. Until then, any figure made from [`tools/make_dummy_data.py`](tools/make_dummy_data.py) carries a red **SYNTHETIC** watermark and is not a result.
 
-More detail for teammates, including what is still a draft and the known weak points: **HANDOVER.md**. The mid-semester prototype (rule-based classifier, rewriter, snapshot, hash-chained log) is kept unchanged in `midsem_prototype/`.
+## Repository map
+
+```text
+app/               the web app (FastAPI, plain HTML/CSS/JS, no build step) and the reviewer CLI
+analysis/          one script per claim, plus make_figures.py and the review evaluations
+oversight/         fuzzy risk classifier
+undo/              snapshot and undo engine
+sandbox/           Docker sandbox, guard and MCP server
+config/            study.yaml (every setting) and the consent, instruction and debrief texts
+data/              the 127-action corpus, the study stream and the recorded demo session
+tools/             harvest hook, corpus builders, admin, selfcheck, live gate
+tests/             unit and workflow tests
+midsem_prototype/  the mid-semester prototype, kept unchanged
+docs/              guides and protocols
+```
+
+## Documentation
+
+| Read this | When you want to |
+|---|---|
+| [EXPLAINED.md](EXPLAINED.md) | understand the project from zero |
+| [docs/RUNNING_THE_STUDY.md](docs/RUNNING_THE_STUDY.md) | run participants, change settings, export data, run the analysis |
+| [docs/STUDY_KIT.md](docs/STUDY_KIT.md) | follow the four study steps in order, from ethics to the paper |
+| [docs/REVIEWER.md](docs/REVIEWER.md) | use the command reviewer from the CLI or as an MCP tool |
+| [docs/DOCKER_SANDBOX.md](docs/DOCKER_SANDBOX.md) | run commands in the sandbox and read the security evaluation |
+| [HANDOVER.md](HANDOVER.md) | find what is still a draft and the known weak points |
+
+## Testing
+
+```sh
+uv run --locked --extra mcp python -m unittest discover -s tests
+uv run python tools/selfcheck.py
+```
+
+## References
+
+- Narayanan and Feigh (2026), *Designing for Oversight*, the base paper for the review-evidence extension. [doi:10.1080/10447318.2026.2618568](https://doi.org/10.1080/10447318.2026.2618568)
+- Buçinca, Malaya and Gajos (2021), whose work informs the approval-frequency protocol.
+- 83 of the 127 actions come from the [Turan headroom dataset](https://github.com/turangenesis/headroom) (MIT licence).

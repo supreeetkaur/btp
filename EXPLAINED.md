@@ -77,7 +77,7 @@ Settings (planted position, mode, break) are all in `config/study.yaml`.
 - Weak point: reading a secret file is "undoable" by our rule, so Mode B would not ask. Say this yourself before the examiner does.
 - With about 20 people, only a big difference will show. Call it an exploratory study.
 
-More detail: `README.md` (how to use) and `HANDOVER.md` (how the code is organised).
+More detail: `README.md` (overview), `docs/RUNNING_THE_STUDY.md` (how to run the study) and `HANDOVER.md` (how the code is organised).
 
 ## 10. Live version: our rule running on a real AI agent
 

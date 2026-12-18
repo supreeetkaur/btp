@@ -29,7 +29,7 @@ Attach `docs/study_protocol_for_supervisor.md`, `config/consent.md` and `config/
 > Regards, [names]
 
 ### 1c. Demo it to them
-Run `uv run python -m app --config config/demo.yaml` (side-by-side replay) and the live gate (README section "Live version"). This usually answers most of their questions.
+Run `uv run python -m app --config config/demo.yaml` (side-by-side replay) and the live gate (`tools/setup_live_demo.sh`). This usually answers most of their questions.
 
 **Do not start Step 2 until you have a "yes" in writing.** An email reply is enough. If they ask for changes to the wording, edit the `.md` files in `config/`; nothing else needs to change.
 
